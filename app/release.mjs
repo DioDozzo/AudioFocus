@@ -11,7 +11,7 @@ const root = join(here, "..");
 const WORKFLOW = "release.yml";
 /** What a release must have. The website links to some of these names */
 export const ASSETS = [
-  "AudioFocus-mac-apple-silicon.dmg", "AudioFocus-mac-apple-silicon.app.tar.gz", "AudioFocus-mac-apple-silicon.app.tar.gz.sig",
+  "AudioFocus-mac-apple-silicon.zip", "AudioFocus-mac-apple-silicon.app.tar.gz", "AudioFocus-mac-apple-silicon.app.tar.gz.sig",
   "AudioFocus-windows-setup.exe", "AudioFocus-windows-setup.exe.sig", "latest.json",
 ];
 /** GitHub doesn't take longer notes than 125000 characters */
@@ -266,7 +266,7 @@ async function publish(version) {
   }
   const list = text.split("\n");
   console.log(`\nLa ${version} è pronta, in una bozza che vedi solo tu: ${draft.url}\n\nDa provare (nel browser collegato al tuo GitHub):`);
-  for (const asset of draft.assets.filter(({ name }) => /\.(dmg|exe)$/.test(name))) console.log(`  ${asset.url}`);
+  for (const asset of draft.assets.filter(({ name }) => /\.(zip|exe)$/.test(name))) console.log(`  ${asset.url}`);
   console.log(`\nCosa c'è di nuovo:\n${list.slice(0, 40).join("\n")}${list.length > 40 ? `\n… e altri ${list.length - 40}, nella pagina` : ""}\n`);
   if (!isYes(await ask(`Pubblico la ${version}?`))) {
     console.log(`Non ho pubblicato niente: la ${version} resta una bozza. Per riprenderla: npm run release`);

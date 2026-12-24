@@ -57,7 +57,7 @@ jobs:
           rm "$RUNNER_TEMP/certificate.p12"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" login.keychain
-      - name: Disk image and update
+      - name: Zip and update
         working-directory: app
         env: &key
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -66,22 +66,21 @@ jobs:
           npm run build:mac
           mkdir "$RUNNER_TEMP/files"
           cd src-tauri/target/aarch64-apple-darwin/release/bundle
-          mv dmg/AudioFocus-mac-apple-silicon.dmg macos/AudioFocus-mac-apple-silicon.app.tar.gz* "$RUNNER_TEMP/files/"
+          mv macos/AudioFocus-mac-apple-silicon.zip macos/AudioFocus-mac-apple-silicon.app.tar.gz* "$RUNNER_TEMP/files/"
       - name: Signed with the certificate in the README
         # With another one macOS would take it for another app, and ask for all the permissions again
         run: |
           ours="$(grep -oE '^[0-9a-f]{64}$' README.md)"
           cd "$RUNNER_TEMP"
-          mkdir update image
+          mkdir update zip
           tar -xzf files/AudioFocus-mac-apple-silicon.app.tar.gz -C update
-          hdiutil attach -quiet -nobrowse -readonly -mountpoint image files/AudioFocus-mac-apple-silicon.dmg
-          for app in update/AudioFocus.app image/AudioFocus.app; do
+          ditto -x -k files/AudioFocus-mac-apple-silicon.zip zip
+          for app in update/AudioFocus.app zip/AudioFocus.app; do
             codesign --verify --strict "$app"
             codesign -d --extract-certificates=certificate- "$app"
             test "$(shasum -a 256 certificate-0 | cut -d ' ' -f 1)" = "$ours"
             test "$(lipo -archs "$app/Contents/MacOS/app")" = arm64
           done
-          hdiutil detach -quiet image
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac
