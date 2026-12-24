@@ -90,8 +90,8 @@ cd app/src-tauri && cargo test               # the app's tests
 
 ## Contributing
 
-Problems and ideas are welcome: write to [feedback@tinaz.space](mailto:feedback@tinaz.space). To contribute code, write
-before you start: it can be merged only after you sign a contributor agreement (CLA), which gives Tina the rights to it.
+For now AudioFocus doesn't take contributions of code. Problems and ideas are welcome: write to
+[feedback@tinaz.space](mailto:feedback@tinaz.space), or use Feedback in the settings of the app.
 
 ## License
 
