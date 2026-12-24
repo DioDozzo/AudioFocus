@@ -1,4 +1,4 @@
-<img src="site/img/logo.png" width="96" alt="">
+<img src=".github/logo.png" width="96" alt="">
 
 # AudioFocus
 
@@ -6,7 +6,7 @@
 starts, and resumes it afterwards.
 
 [Download](https://github.com/DioDozzo/AudioFocus/releases/latest) · [Website](https://audiofocus.tinaz.space) ·
-[Privacy](site/PRIVACY.md) · [Report a problem](mailto:feedback@tinaz.space)
+[Privacy](https://audiofocus.tinaz.space/privacy.html) · [Report a problem](mailto:feedback@tinaz.space)
 
 ## What it does
 
@@ -70,7 +70,7 @@ The last line must start with the fingerprint of the certificate:
 
 ## Privacy
 
-What you listen to stays on your computer. The [privacy page](site/PRIVACY.md) explains everything, in plain words.
+What you listen to stays on your computer. The [privacy page](https://audiofocus.tinaz.space/privacy.html) explains everything, in plain words.
 
 ## For developers
 
@@ -85,7 +85,6 @@ cd app/src-tauri && cargo test               # the app's tests
 
 - `app/`: the app (Tauri 2, Rust, TypeScript)
 - `extension/`: the browser extension, the same one for every browser
-- `site/`: the website
 - [docs/arbiter-events.md](docs/arbiter-events.md): the messages between app and extension, and the rules
 
 ## Contributing
