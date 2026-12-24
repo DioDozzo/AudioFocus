@@ -1,0 +1,42 @@
+# At every push: the pages of the app, the extension, the website and the scripts. The app itself: tests-app.yml
+name: Tests
+on:
+  push:
+    branches: ["**"]
+permissions:
+  contents: read
+# A new push stops the tests of the one before
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pages:
+    name: Pages, extension and website
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: The pages of the app
+        # Not `npm run build`: it also collects the licenses, and there cargo stops on Linux (tests-app.yml does it)
+        working-directory: app
+        run: npm ci && npx tsc && npx vite build
+      - name: The scripts of a release
+        working-directory: app
+        run: node --test
+      - name: The packages of the extension
+        run: |
+          for file in extension/*.js; do node --check "$file"; done
+          node extension/build.mjs
+      - name: The languages of the website are up to date (if not, run site/fai-lingue.py)
+        run: |
+          python3 site/fai-lingue.py
+          git status --porcelain -- site
+          test -z "$(git status --porcelain -- site)"

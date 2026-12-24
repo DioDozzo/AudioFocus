@@ -1,0 +1,46 @@
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editors / IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+
+# Node / TypeScript (future monorepo)
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.npm/
+.pnpm-store/
+
+# Rust / Tauri (future app)
+target/
+src-tauri/target/
+
+# Logs and local diagnostics
+*.log
+logs/
+
+# Test / packaging artifacts
+web-ext-artifacts/
+*.crx
+*.xpi
+*.dmg
+
+# Design source (Vectorcraft)
+*.vectorcraft
+# Local tests (not committed), except the tools that drive the Windows PC
+tests-local/*
+!tests-local/pc/
+

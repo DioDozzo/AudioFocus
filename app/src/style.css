@@ -1,0 +1,298 @@
+/* As the settings of a small app of Apple: a few tabs on top, and each page seen whole. The window is
+   glass made by macOS ("windowEffects" in tauri.conf.json; how dark: the last two digits of "color").
+   As Apple asks, glass is only for what you move around with (tabs, buttons): what you read sits on
+   plain boxes. On purpose no blue, no red and white symbols:
+   no colors. */
+/* Outfit for the titles and Inter for the rest come with AudioFocus, so the window looks the same on every
+   computer. The files have the letters of western Europe, in every weight: what is missing (the arrow, an app with
+   a Chinese name) comes from the computer. Their licenses: src-tauri/licenses */
+@font-face { font-family: Outfit; src: url("./assets/fonts/outfit.woff2") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: Inter; src: url("./assets/fonts/inter.woff2") format("woff2"); font-weight: 100 900; }
+/* Dark. --ink is what white is made of here: the same rules draw the light window with black */
+:root {
+  color-scheme: dark;
+  --ink: 255 255 255;
+  --text: #f5f5f7;
+  --muted: rgba(240, 240, 248, 0.72);
+  --card: rgb(var(--ink) / 0.08);
+  --line: rgb(var(--ink) / 0.1);
+  --bar: rgb(var(--ink) / 0.08); /* the tabs and the buttons where there is no glass */
+  --chosen: rgb(var(--ink) / 0.16);
+  --on: rgb(var(--ink) / 0.42); /* a switch that is on */
+  --knob: rgba(255, 255, 255, 0.75); /* of one that is off */
+  --filled: #fff; /* a slider, up to the knob */
+  --error: #ff6961;
+  --arrows: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 12' fill='none' stroke='%23fff' stroke-opacity='.75' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 4.2l3-3 3 3M1.5 7.8l3 3 3-3'/%3E%3C/svg%3E");
+  --drop: rgba(255, 255, 255, 0.3); /* a knob while you press it: a drop of clear glass */
+  --drop-edge: inset 0 0 0 0.5px rgba(255, 255, 255, 0.7), inset 0 1px 2px rgba(255, 255, 255, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --spring: cubic-bezier(0.3, 1.35, 0.5, 1);
+  --focus: 0 0 0 3px rgb(var(--ink) / 0.45);
+  font: 13px Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.light {
+  color-scheme: light;
+  --ink: 0 0 0;
+  --text: #2c2c30;
+  --muted: rgba(0, 0, 0, 0.68);
+  --card: rgba(255, 255, 255, 0.42);
+  --line: rgb(var(--ink) / 0.08);
+  --bar: rgb(var(--ink) / 0.06);
+  --chosen: rgba(255, 255, 255, 0.75);
+  --on: rgb(var(--ink) / 0.42);
+  --knob: #fff;
+  --filled: rgb(var(--ink) / 0.5);
+  --error: #c5221f;
+  --arrows: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 12' fill='none' stroke='%23000' stroke-opacity='.6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 4.2l3-3 3 3M1.5 7.8l3 3 3-3'/%3E%3C/svg%3E");
+  --drop: rgba(255, 255, 255, 0.7);
+}
+/* Dark and Light are macOS's own colors (NSColor: labelColor, secondaryLabelColor, separatorColor, the system
+   fills and grays, in Aqua and DarkAqua). Switches and sliders as with the Graphite accent. */
+:root.dark {
+  --text: rgba(255, 255, 255, 0.85);
+  --muted: rgba(255, 255, 255, 0.55);
+  --card: rgba(255, 255, 255, 0.05);
+  --edge: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 255, 255, 0.12);
+  --bar: rgba(255, 255, 255, 0.08);
+  --chosen: rgba(255, 255, 255, 0.18);
+  --track: rgba(255, 255, 255, 0.1);
+  --on: rgb(152, 152, 157);
+  --knob: #fff;
+  --filled: rgb(152, 152, 157);
+  --error: rgb(255, 66, 69);
+  --radius: 12px;
+}
+:root.light {
+  --text: rgba(0, 0, 0, 0.85);
+  --muted: rgba(0, 0, 0, 0.5);
+  --card: rgba(255, 255, 255, 0.55);
+  --edge: rgba(0, 0, 0, 0.05);
+  --line: rgba(0, 0, 0, 0.1);
+  --bar: rgba(0, 0, 0, 0.05);
+  --chosen: #fff;
+  --track: rgba(0, 0, 0, 0.1);
+  --on: rgb(142, 142, 147);
+  --knob: #fff;
+  --filled: rgb(142, 142, 147);
+  --error: rgb(255, 56, 60);
+  --radius: 12px;
+}
+/* Vinyl: the colors of :root, on the same glass, with only the grooves and the reflection of the record */
+.vinyl body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
+  linear-gradient(118deg, transparent 28%, rgba(255, 255, 255, 0.03) 48%, transparent 70%),
+  radial-gradient(620px 480px at 102% 104%, rgba(255, 255, 255, 0.032), transparent 72%),
+  repeating-radial-gradient(circle at 104% 106%, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 7px); }
+/* The Transparency slider. main.ts sets --solid: a color behind the page, up to opaque. --size and --type: the text size */
+:root { --solid: 0; --size: 1; --type: var(--size); }
+html.dark { background: rgb(30 30 30 / var(--solid)); }
+html.light { background: rgb(236 236 236 / var(--solid)); }
+html.vinyl { background: rgb(38 39 43 / var(--solid)); }
+* { box-sizing: border-box; }
+html, body { background: transparent; }
+body { margin: 0; color: var(--text); user-select: none; -webkit-user-select: none; cursor: default; }
+h1, h2, p { margin: 0; }
+button, input, select { font: inherit; color: inherit; cursor: default; }
+.about, .help { font-size: calc(11px * var(--type)); line-height: calc(14px * var(--type)); color: var(--muted); }
+
+#app { display: flex; height: 100vh; }
+/* Over the page, which fades out before it gets there. The space on the left is for the window buttons */
+header { position: absolute; z-index: 1; top: 0; left: 0; right: 0; height: 52px; padding: 0 20px 0 84px; display: grid;
+         grid-template-columns: 1fr auto 1fr; align-items: center; margin-left: 0; }
+[data-no-glass] header { padding-left: 20px; } /* Windows has its window buttons in a title bar of its own */
+/* A point bigger than the text: the small letters of Outfit are lower than those of Inter */
+h1, h2 { font-family: Outfit, Inter, -apple-system, system-ui, sans-serif; }
+h1 { font-size: 14px; font-weight: 600; }
+.version { text-align: right; font-size: 11px; color: var(--muted); }
+/* In place of the version, when there is a newer one */
+.update { justify-self: end; display: flex; align-items: center; gap: 7px; }
+/* While it updates it is words like the version: they fit next to the tabs, and there is nothing to press */
+.update:disabled { padding: 0; border: none; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+                   font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+.update:disabled .new-dot { display: none; }
+.update-failed { padding: 0 12px 14px; }
+.update-failed p { margin: 0 0 8px; color: var(--error); }
+.new-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #ff6b2c; box-shadow: 0 0 6px rgba(255, 107, 44, 0.7); }
+.two-columns .update { margin-left: auto; align-self: center; }
+/* Four of them: there is no room to have them in the middle of the window without touching the name */
+.tabs { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--bar); }
+.tabs button { min-width: 62px; height: 26px; padding: 0 12px; border: none; border-radius: 999px; background: none; transition: background 0.15s; }
+.tabs button.on { background: var(--chosen); font-weight: 500; }
+.light .tabs button.on { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16); }
+.tabs button:active { background: rgb(var(--ink) / 0.28); }
+
+/* Text size: in the page the words and the space around them grow together (--type) */
+.page { font-size: calc(13px * var(--type)); flex: 1; min-width: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; padding: 62px 20px 22px;
+        -webkit-mask-image: linear-gradient(transparent 44px, #000 62px); mask-image: linear-gradient(transparent 44px, #000 62px); }
+.page > * { max-width: 600px; margin-left: auto; margin-right: auto; }
+.page > .about:first-child { padding: 0 calc(12px * var(--type)); margin-bottom: calc(10px * var(--type)); }
+.card { background: var(--card); border-radius: var(--radius, 14px); box-shadow: inset 0 0 0 0.5px var(--edge, transparent); overflow: hidden; }
+.first { margin-bottom: 18px; } /* the first time you open AudioFocus */
+#browsers { scroll-margin-top: 62px; }
+h2 { font-size: calc(14px * var(--type)); font-weight: 600; padding: 0 calc(12px * var(--type)); }
+h2 { margin-top: calc(18px * var(--type)); margin-bottom: calc(7px * var(--type)); }
+h2:first-child { margin-top: 0; }
+h2 + .about { margin-top: calc(-5px * var(--type)); margin-bottom: calc(7px * var(--type)); padding: 0 calc(12px * var(--type)); }
+/* A note under a box: the purple dot under the volumes */
+.card + .about { margin-top: calc(6px * var(--type)); padding: 0 calc(12px * var(--type)); }
+/* The last line of the page: a link that looks like a note */
+.open-source { display: block; width: fit-content; margin-top: calc(14px * var(--type)); padding: 2px 6px; border: none; border-radius: 6px; background: none;
+  font-size: calc(11px * var(--type)); line-height: calc(14px * var(--type)); color: var(--muted); }
+.open-source:hover, .open-source:focus-visible { color: var(--text); }
+.open-source:hover { text-decoration: underline; text-underline-offset: 2px; }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(16px * var(--type)); margin-bottom: calc(7px * var(--type)); }
+.head h2 { margin-bottom: 0; }
+.head h2 + .about { margin: 2px 0 0; }
+
+/* The lines start where the text starts and don't reach the edge */
+.row { position: relative; display: flex; align-items: center; gap: calc(12px * var(--type)); min-height: calc(42px * var(--type)); padding: calc(8px * var(--type)) calc(12px * var(--type)); }
+.row + .row::before { content: ""; position: absolute; top: 0; left: calc(12px * var(--type)); right: calc(12px * var(--type)); height: 1px; background: var(--line); }
+.row:has(> .symbol) + .row:has(> .symbol)::before { left: calc(44px * var(--type)); }
+.row:has(> .round) + .row:has(> .round)::before { left: calc(76px * var(--type)); }
+.text { flex: 1; min-width: 0; }
+.text .help { margin-top: calc(2px * var(--type)); }
+.dim > * { opacity: 0.45; }
+.error { color: var(--error); padding: 0 12px 12px; }
+
+/* An app's symbol, or its first letter if there is none */
+.symbol { flex: none; width: calc(20px * var(--type)); height: calc(20px * var(--type)); display: grid; place-items: center; font-weight: 600; color: var(--muted); }
+.symbol.missing { opacity: 0.4; } /* a browser without our extension */
+.symbol img { display: block; width: 100%; height: 100%; object-fit: contain; opacity: 0.92; }
+.light .symbol img { filter: brightness(0); opacity: 0.7; } /* they come in white */
+
+/* Pointing at something hardly shows, as on a Mac: the answer comes when you press */
+.glass { flex: none; height: calc(26px * var(--type)); padding: 0 calc(13px * var(--type)); border: none; border-radius: 999px; background: var(--bar); transition: background 0.15s, transform 0.25s var(--spring); }
+.glass.on { background: rgb(var(--ink) / 0.24); }
+.glass:active { background: rgb(var(--ink) / 0.34); transform: scale(1.05); }
+.round { flex: none; width: calc(20px * var(--type)); height: calc(20px * var(--type)); padding: 0; border: none; border-radius: 50%; background: none; opacity: 0.8; transition: opacity 0.15s, transform 0.25s var(--spring); }
+.round:hover { opacity: 1; }
+.round:active { transform: scale(1.15); }
+
+/* Pointing at "−": the app it would remove gets darker, fades and moves back a little, to show which one */
+.your-apps .row { transition: background 0.2s; }
+.your-apps .row > :is(.symbol, .text) { transition: opacity 0.2s, transform 0.3s var(--spring); transform-origin: left; }
+.your-apps .row:has(.round:hover) { background: rgba(0, 0, 0, 0.18); }
+.your-apps .row:has(.round:hover) > :is(.symbol, .text) { opacity: 0.45; transform: translateX(6px) scale(0.97); }
+
+/* Switch: a capsule in a capsule */
+.switch { position: relative; flex: none; width: 42px; height: 20px; zoom: var(--type); }
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--track, rgb(var(--ink) / 0.14)); transition: background 0.25s; }
+.switch span::before { content: ""; position: absolute; left: 2px; top: 2px; width: 24px; height: 16px; border-radius: 999px; background: var(--knob);
+                       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.3s var(--spring), background 0.25s; }
+.switch input:checked + span { background: var(--on); }
+.switch input:checked + span::before { transform: translateX(14px); background: #fff; }
+.switch:active span::before { transform: scale(1.35); }
+.switch:active input:checked + span::before { transform: translateX(14px) scale(1.35); }
+.switch:active span::before, .switch:active input:checked + span::before { background: var(--drop); box-shadow: var(--drop-edge); }
+/* --since (from main.ts) is how long ago it was pressed, so drawing the window again doesn't restart it */
+.turned-on span::before { animation: slide-on 0.35s ease-out var(--since, 0ms); transition: none; }
+.turned-off span::before { animation: slide-off 0.35s ease-out var(--since, 0ms); transition: none; }
+@keyframes slide-on { from { transform: translateX(0) scale(1.35); background: var(--drop); } 60% { transform: translateX(15px) scale(1.12); } to { transform: translateX(14px); } }
+@keyframes slide-off { from { transform: translateX(14px) scale(1.35); background: var(--drop); } 60% { transform: translateX(-1px) scale(1.12); } to { transform: translateX(0); } }
+
+/* The text size: its row, and under it an example and the way back to the computer's size. It stays as
+   it is while you drag, or the slider would move away from under you */
+.text-size { position: relative; --type: 1; }
+.text-size + .row::before { content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; background: var(--line); }
+.two-columns .text-size .row:has(> .level) { flex-wrap: wrap; row-gap: 2px; }
+
+.text-size .level { width: 52%; gap: 8px; }
+.letter { flex: none; line-height: 1; color: var(--muted); }
+.letter.small { font-size: 10px; }
+.letter.big { font-size: 19px; }
+.steps { position: relative; flex: 1; min-width: 0; display: flex; }
+.steps i { position: absolute; top: 19px; left: calc(11px + (100% - 22px) * var(--at)); width: 1px; height: 4px; border-radius: 1px; background: rgb(var(--ink) / 0.25); transform: translateX(-50%); pointer-events: none; }
+.steps i.computer { height: 7px; background: rgb(var(--ink) / 0.55); }
+.sample { margin: 0 12px 10px; padding: 8px 12px; border-radius: 10px; background: var(--bar); min-height: 58px; }
+.sample { --type: var(--size); }
+.sample .label { font-size: calc(13px * var(--type)); }
+.sample .help { font-size: calc(11px * var(--type)); line-height: calc(14px * var(--type)); margin-top: calc(2px * var(--type)); }
+
+/* The layout: two drawings of the window, the chosen one has a ring around it */
+.row.layouts { flex-direction: column; align-items: stretch; }
+.choices { display: flex; justify-content: center; gap: calc(16px * var(--type)); padding-top: 2px; }
+.layout { flex: 1; max-width: 156px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: none; border-radius: 12px; background: none; color: var(--muted); outline: none; }
+.layout.on { color: var(--text); }
+.drawing { display: block; width: 100%; padding: 3px; border-radius: 13px; box-shadow: 0 0 0 2px transparent; transition: box-shadow 0.15s, transform 0.25s var(--spring); }
+.layout.on .drawing { box-shadow: 0 0 0 2px rgb(var(--ink) / 0.6); }
+.layout:active .drawing { transform: scale(1.03); }
+.layout:focus-visible .drawing { box-shadow: var(--focus); }
+.drawing svg { display: block; width: 100%; height: auto; }
+.drawing .window { fill: rgb(var(--ink) / 0.06); stroke: rgb(var(--ink) / 0.16); }
+.drawing .card { fill: rgb(var(--ink) / 0.1); }
+.drawing .bar { fill: rgb(var(--ink) / 0.1); }
+.drawing .line { fill: rgb(var(--ink) / 0.3); }
+.drawing .strong { fill: rgb(var(--ink) / 0.55); }
+
+/* The button of a menu: the chosen name and two arrows. The menu itself is the system's */
+.pop-up { appearance: none; -webkit-appearance: none; flex: none; max-width: 60%; height: calc(24px * var(--type)); padding: 0 calc(22px * var(--type)) 0 calc(10px * var(--type)); border: none; border-radius: 999px; outline: none;
+          text-align: right; text-align-last: right; text-overflow: ellipsis; color: var(--text); transition: background-color 0.15s;
+          background: transparent var(--arrows) right 8px center / 9px 12px no-repeat; }
+.pop-up:hover { background-color: rgb(var(--ink) / 0.1); }
+.pop-up.waiting { opacity: 0.5; }
+
+/* --fill is the position in percent, set by main.ts */
+.level { flex: none; display: flex; align-items: center; gap: 10px; width: 44%; }
+.level output { flex: none; width: calc(34px * var(--type)); text-align: right; font-size: calc(11px * var(--type)); font-variant-numeric: tabular-nums; color: var(--muted); }
+input.volume { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 22px; margin: 0; background: transparent; outline: none; --fill: 100%; }
+input.volume::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--filled) 0 var(--fill), var(--track, rgb(var(--ink) / 0.22)) var(--fill) 100%); }
+input.volume::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 22px; height: 14px; margin-top: -5px; border-radius: 999px; background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); transition: transform 0.25s var(--spring), background 0.2s; }
+input.volume:active::-webkit-slider-thumb { transform: scale(1.35); background: var(--drop); box-shadow: var(--drop-edge); }
+
+/* The other layout: everything on one page, under a large title. The slider is under the name, and starts
+   where it starts */
+.two-columns header { height: auto; padding: 36px 22px 0; display: flex; align-items: baseline; gap: 10px; }
+.two-columns h1 { font-size: 26px; font-weight: 700; }
+.two-columns header p { color: var(--muted); }
+.two-columns .version { margin-left: auto; }
+.two-columns .page { scrollbar-gutter: auto; padding: 92px 22px 22px;
+                     -webkit-mask-image: linear-gradient(transparent 70px, #000 88px); mask-image: linear-gradient(transparent 70px, #000 88px); }
+.two-columns .page > * { max-width: none; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 700px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+.two-columns #browsers { scroll-margin-top: 92px; }
+.two-columns .row:has(> .level) { flex-wrap: wrap; row-gap: 2px; }
+.two-columns .level { width: 100%; }
+.two-columns .row:has(> .symbol) .level { padding-left: 32px; }
+/* The notice of an app AudioFocus can't pause: its button goes under the text */
+.two-columns .your-apps .row:has(> .glass) { flex-wrap: wrap; row-gap: calc(8px * var(--type)); }
+.two-columns .your-apps .row:has(> .glass) > .text { flex-basis: 50%; }
+.two-columns .your-apps .row > .glass { order: 1; margin-left: calc(32px * var(--type)); }
+
+/* A title that opens and closes its section: an arrow that points down when it's open */
+.fold { display: flex; align-items: center; gap: calc(6px * var(--type)); border-radius: 6px; outline: none; }
+.fold::after { content: ""; flex: none; width: calc(5px * var(--type)); height: calc(5px * var(--type)); border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1px) rotate(45deg); transition: transform 0.25s var(--spring); }
+:is(h2.fold.shut, .head.shut .fold)::after { transform: rotate(-45deg); }
+.fold:focus-visible { box-shadow: var(--focus); }
+.section > h2 + .about, .section > .about:first-child { margin-top: calc(-5px * var(--type)); margin-bottom: calc(7px * var(--type)); padding: 0 calc(12px * var(--type)); }
+.head.shut :is(.about, .glass) { display: none; }
+
+/* Feedback: a panel over the window. It is solid: you read it, and behind it there is the page */
+.feedback { width: min(400px, calc(100vw - 40px)); padding: calc(18px * var(--type)); border: none; border-radius: 16px; outline: none; color: var(--text); font-size: calc(13px * var(--type));
+            background: rgb(44 44 46); box-shadow: 0 0 0 0.5px rgb(var(--ink) / 0.2), 0 16px 50px rgba(0, 0, 0, 0.45); }
+.light .feedback { background: rgb(246 246 246); }
+.feedback::backdrop { background: rgba(0, 0, 0, 0.35); }
+.feedback h2 { padding: 0; }
+.feedback p { margin-bottom: calc(9px * var(--type)); }
+.feedback .glass + p:not([hidden]), .feedback .error + p { margin-top: calc(16px * var(--type)); }
+.feedback .error { padding: 0; font-size: calc(11px * var(--type)); }
+.feedback .end { display: flex; align-items: center; flex-wrap: wrap; gap: calc(8px * var(--type)); margin-top: calc(18px * var(--type)); padding-top: calc(14px * var(--type)); border-top: 1px solid var(--line); }
+.feedback .end :last-child { margin-left: auto; }
+.to-copy { position: fixed; opacity: 0; user-select: text; -webkit-user-select: text; }
+
+/* With the keyboard */
+button:focus-visible, .pop-up:focus-visible, .switch input:focus-visible + span { outline: none; box-shadow: var(--focus); }
+input.volume:focus-visible::-webkit-slider-thumb { box-shadow: var(--focus); }
+
+/* The real Liquid Glass: WebKit draws it only because glass.m asks for it */
+@supports (-apple-visual-effect: -apple-system-glass-material) {
+  .tabs, .glass:not(.on):not(:active) { background: none; }
+  .tabs, .glass { -apple-visual-effect: -apple-system-glass-material; }
+}
+/* "Increase contrast" and "Reduce motion" in System Settings */
+@media (prefers-contrast: more) { :root { --muted: rgb(var(--ink)); --line: rgb(var(--ink) / 0.4); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

@@ -1,0 +1,50 @@
+# When something in the app changes: its tests on a real Windows and, for main, on a real Mac.
+name: Tests of the app
+on:
+  push:
+    branches: ["**"]
+    paths: ["app/**", ".github/workflows/tests-app.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # What we keep from one run to the next stays small
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps: &tests
+      - run: git config --global core.autocrlf false # the files as they are, also on Windows
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            app/src-tauri/target
+          key: tests-${{ runner.os }}-${{ hashFiles('app/src-tauri/Cargo.lock') }}
+          restore-keys: tests-${{ runner.os }}-
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The pages of the app, and the licenses of its components
+        working-directory: app
+        shell: bash
+        run: npm ci && npm run build
+      - name: The tests of the app
+        working-directory: app/src-tauri
+        run: cargo test --locked
+  mac:
+    name: Mac
+    # While the repository is private a minute of Mac costs ten of Linux, from the same free allowance
+    if: github.ref == 'refs/heads/main' || !github.event.repository.private
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps: *tests

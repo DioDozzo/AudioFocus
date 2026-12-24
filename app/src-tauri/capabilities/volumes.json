@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "volumes",
+  "description": "Capability for the small window with the volumes, which only Windows has",
+  "platforms": [
+    "windows"
+  ],
+  "windows": [
+    "volumes"
+  ],
+  "permissions": [
+    "core:event:default"
+  ]
+}

@@ -1,0 +1,143 @@
+/* The settings on Windows: the same page as style.css, with the shapes of the Settings of Windows 11 and the letters
+   of the computer, in black and white like the small window of the icon (volumes.css). The same on Windows 10.
+   [data-no-glass] is only there: on a Mac none of this counts. */
+[data-no-glass] {
+  --radius: 4px; --spring: cubic-bezier(0.1, 0.9, 0.2, 1);
+  --card: rgb(var(--ink) / 0.05); --edge: transparent; --stroke: rgb(var(--ink) / 0.09); --bar: rgb(var(--ink) / 0.06);
+  --on: #fff; --on-knob: #1b1b1b; --off: rgba(255, 255, 255, 0.6); /* switches */
+  --filled: #fff; --track: rgba(255, 255, 255, 0.45); /* sliders */
+  --menu: #2c2c2c; --focus: 0 0 0 2px var(--text);
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-opacity='.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4.2l4 4 4-4'/%3E%3C/svg%3E");
+  font: 14px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+[data-no-glass].dark { --text: #fff; --muted: rgba(255, 255, 255, 0.76); --card: rgba(255, 255, 255, 0.05); --bar: rgba(255, 255, 255, 0.06); --edge: transparent;
+  --on: #fff; --filled: #fff; --track: rgba(255, 255, 255, 0.45); --radius: 4px; background: #202020; }
+[data-no-glass].vinyl { background: #26272b; }
+[data-no-glass].light { --text: rgba(0, 0, 0, 0.9); --muted: rgba(0, 0, 0, 0.62); --card: rgba(255, 255, 255, 0.75); --bar: rgba(255, 255, 255, 0.75); --edge: transparent;
+  --stroke: rgba(0, 0, 0, 0.1); --on: #1b1b1b; --on-knob: #fff; --off: rgba(0, 0, 0, 0.6); --filled: #1b1b1b; --track: rgba(0, 0, 0, 0.42);
+  --menu: #f9f9f9; --radius: 4px; background: #f3f3f3;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-opacity='.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4.2l4 4 4-4'/%3E%3C/svg%3E"); }
+[data-no-glass] :is(h1, h2) { font-family: inherit; }
+[data-no-glass] h2 { font-size: calc(14px * var(--type)); }
+[data-no-glass] :is(.about, .help, .open-source) { font-size: calc(12px * var(--type)); line-height: calc(16px * var(--type)); }
+
+/* The name is in the title bar of Windows, right above. The pages are a menu on the left, as in the Settings of
+   Windows, and the title of the page stays in place while the page scrolls under it */
+[data-no-glass] { --menu-width: 208px; }
+[data-no-glass] #app:not(.two-columns) header { inset: 0 auto 0 0; width: var(--menu-width); height: auto; padding: 12px 8px 14px; display: flex; flex-direction: column; align-items: stretch; }
+[data-no-glass] #app:not(.two-columns) header h1 { display: none; }
+[data-no-glass] .version { margin-left: auto; font-size: 12px; }
+[data-no-glass] #app:not(.two-columns) .version { margin: auto 12px 0; text-align: left; }
+[data-no-glass] .update { margin-left: auto; }
+[data-no-glass] #app:not(.two-columns) .update { margin: auto 4px 0; justify-content: center; }
+[data-no-glass] #app:not(.two-columns) .update:disabled { margin: auto 12px 0; justify-content: flex-start; }
+[data-no-glass] .tabs { flex-direction: column; gap: 4px; padding: 0; border-radius: 0; background: none; }
+[data-no-glass] .tabs button { position: relative; flex: none; min-width: 0; height: 38px; padding: 0 12px 0 44px; border-radius: 4px; text-align: left; white-space: nowrap; overflow: hidden; }
+[data-no-glass] .tabs button:hover { background: rgb(var(--ink) / 0.06); }
+[data-no-glass] .tabs button.on { background: rgb(var(--ink) / 0.09); box-shadow: none; font-weight: 400; }
+[data-no-glass] .tabs button:active { background: rgb(var(--ink) / 0.04); }
+[data-no-glass] .tabs button.on::after { content: ""; position: absolute; left: 0; top: 11px; width: 3px; height: 16px; border-radius: 2px; background: var(--filled); }
+[data-no-glass] .tabs button::before { content: ""; position: absolute; left: 14px; top: 10px; width: 18px; height: 18px; background: currentColor; mask: var(--symbol) center / contain no-repeat; }
+[data-no-glass] .tabs [data-tab="general"] { --symbol: url("./assets/menu-general.svg"); }
+[data-no-glass] .tabs [data-tab="apps"] { --symbol: url("./assets/menu-apps.svg"); }
+[data-no-glass] .tabs [data-tab="sound"] { --symbol: url("./assets/menu-sound.svg"); }
+[data-no-glass] .tabs [data-tab="appearance"] { --symbol: url("./assets/menu-appearance.svg"); }
+[data-no-glass] .page-title { position: absolute; top: 16px; left: calc(var(--menu-width) + 21px); font-size: 28px; line-height: 36px; font-weight: 600; }
+[data-no-glass] .page { font-size: calc(14px * var(--type)); }
+/* The bar of Windows takes its own room, 12px here: as much space on both sides of the boxes */
+[data-no-glass] #app:not(.two-columns) .page { position: absolute; inset: 60px 0 0 var(--menu-width); scrollbar-gutter: stable; padding: 4px 8px 22px 20px; -webkit-mask-image: none; mask-image: none; }
+[data-no-glass] #app:not(.two-columns) .page > * { max-width: 1000px; margin-left: 0; margin-right: 0; }
+[data-no-glass] #app:not(.two-columns) .page > .open-source { margin-left: -5px; } /* its text in line with the titles */
+[data-no-glass] #browsers { scroll-margin-top: 4px; }
+/* A narrow window: only the symbols, and the name when you point at them */
+@media (max-width: 700px) {
+  [data-no-glass] { --menu-width: 56px; }
+  [data-no-glass] .tabs button { padding: 0; font-size: 0; }
+  [data-no-glass] .tabs button::before { left: 11px; }
+  [data-no-glass] #app:not(.two-columns) .version { display: none; }
+  [data-no-glass] #app:not(.two-columns) .update { padding: 0; font-size: 0; gap: 0; }
+  [data-no-glass] #app:not(.two-columns) .update:disabled { margin: auto 0 8px; justify-content: center; }
+  [data-no-glass] #app:not(.two-columns) .update:disabled .new-dot { display: block; }
+}
+[data-no-glass] .two-columns .page { scrollbar-gutter: stable; padding-right: 10px; }
+[data-no-glass] .page::-webkit-scrollbar { width: 12px; }
+[data-no-glass] .page::-webkit-scrollbar-track { margin: 4px 0 8px; }
+[data-no-glass] .two-columns .page::-webkit-scrollbar-track { margin-top: 58px; }
+[data-no-glass] .page::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 6px; background: rgb(var(--ink) / 0.4) content-box; }
+[data-no-glass] .page::-webkit-scrollbar-thumb:hover { border-width: 3px; background-color: rgb(var(--ink) / 0.6); }
+[data-no-glass] .two-columns header { padding-top: 14px; }
+[data-no-glass] .two-columns h1 { font-size: 24px; font-weight: 600; }
+[data-no-glass] .two-columns .page { padding-top: 66px; -webkit-mask-image: linear-gradient(transparent 50px, #000 64px); mask-image: linear-gradient(transparent 50px, #000 64px); }
+[data-no-glass] .two-columns #browsers { scroll-margin-top: 66px; }
+/* Titles start where the boxes start */
+[data-no-glass] .page :is(h2, .page > .about, h2 + .about, .section > .about, .card + .about, .page > .about:first-child) { padding-left: 1px; padding-right: 1px; }
+
+/* Each setting in a box of its own */
+[data-no-glass] .card { display: flex; flex-direction: column; gap: 3px; background: none; border-radius: 0; box-shadow: none; overflow: visible; }
+[data-no-glass] .card > * { border-radius: var(--radius); background: var(--card); box-shadow: inset 0 0 0 1px var(--stroke); }
+[data-no-glass] .row { min-height: calc(52px * var(--type)); padding: calc(10px * var(--type)) calc(16px * var(--type)); }
+[data-no-glass] :is(.row + .row, .text-size + .row)::before { display: none; }
+[data-no-glass] .text-size .row { background: none; box-shadow: none; }
+[data-no-glass] .sample { margin: 0 16px 12px; border-radius: 4px; background: rgb(var(--ink) / 0.05); }
+[data-no-glass] .sample .label { font-size: calc(14px * var(--type)); }
+[data-no-glass] .sample .help { font-size: calc(12px * var(--type)); line-height: calc(16px * var(--type)); }
+[data-no-glass] .your-apps .row:has(.round:hover) { background: rgb(var(--ink) / 0.12); }
+
+/* Buttons and menus */
+[data-no-glass] .glass { height: calc(30px * var(--type)); border-radius: 4px; box-shadow: inset 0 0 0 1px var(--stroke); }
+[data-no-glass] .glass:hover { background: rgb(var(--ink) / 0.1); }
+[data-no-glass] .glass.on { background: rgb(var(--ink) / 0.16); }
+[data-no-glass] .glass:active { background: rgb(var(--ink) / 0.04); transform: none; }
+/* While it updates: words, where the version was */
+[data-no-glass] .update:disabled { height: auto; background: none; box-shadow: none; font-size: 12px; }
+[data-no-glass] .update-failed { padding: 0 0 14px; }
+[data-no-glass] .update-failed + .about { margin-bottom: calc(10px * var(--type)); }
+[data-no-glass] .round:active, [data-no-glass] .layout:active .drawing { transform: none; }
+[data-no-glass] .pop-up { height: calc(32px * var(--type)); min-width: calc(120px * var(--type)); max-width: 72%; padding: 0 calc(32px * var(--type)) 0 calc(12px * var(--type)); border-radius: 4px; text-align: left; text-align-last: left;
+  background: var(--bar) var(--arrow) right 11px center / 12px 12px no-repeat; box-shadow: inset 0 0 0 1px var(--stroke); }
+[data-no-glass] .two-columns .pop-up { max-width: 60%; }
+[data-no-glass] .pop-up:hover { background-color: rgb(var(--ink) / 0.1); }
+[data-no-glass] .pop-up option { background: var(--menu); color: var(--text); }
+
+/* Switches: a ring when off, full when on, and the word next to it */
+[data-no-glass] .switch { width: auto; display: flex; flex-direction: row-reverse; align-items: center; gap: 12px; margin-left: 8px; }
+[data-no-glass] .switch i { font-style: normal; font-size: 14px; }
+[data-no-glass] .switch span { position: relative; inset: auto; flex: none; width: 40px; height: 20px; background: transparent; box-shadow: inset 0 0 0 1px var(--off); transition: background 0.15s; }
+[data-no-glass] .switch span::before { left: 4px; top: 4px; width: 12px; height: 12px; background: var(--off); box-shadow: none; transition: transform 0.2s var(--spring); }
+[data-no-glass] .switch input:checked + span { background: var(--on); box-shadow: none; }
+[data-no-glass] .switch input:checked + span::before { transform: translateX(20px); background: var(--on-knob); }
+[data-no-glass] .switch:hover span::before { transform: scale(1.15); }
+[data-no-glass] .switch:hover input:checked + span::before { transform: translateX(20px) scale(1.15); }
+[data-no-glass] .switch:active span::before { background: var(--off); box-shadow: none; }
+[data-no-glass] .switch:active input:checked + span::before { background: var(--on-knob); box-shadow: none; }
+[data-no-glass] .turned-on span::before { animation-name: windows-on; animation-duration: 0.2s; }
+[data-no-glass] .turned-off span::before { animation-name: windows-off; animation-duration: 0.2s; }
+@keyframes windows-on { from { transform: translateX(0); } to { transform: translateX(20px); } }
+@keyframes windows-off { from { transform: translateX(20px); } to { transform: translateX(0); } }
+
+/* Sliders: a slim bar to take hold of, the same as in volumes.css */
+[data-no-glass] input.volume::-webkit-slider-thumb { width: 8px; height: 22px; margin-top: -9px; border-radius: 4px; background: var(--filled); box-shadow: none; transition: none; }
+[data-no-glass] input.volume:active::-webkit-slider-thumb { transform: none; background: var(--filled); box-shadow: none; }
+[data-no-glass] .steps i { left: calc(4px + (100% - 8px) * var(--at)); top: 23px; }
+
+[data-no-glass] .layout, [data-no-glass] .drawing { border-radius: 4px; }
+[data-no-glass] .fold { border-radius: 4px; }
+[data-no-glass] .layout.on .drawing { box-shadow: 0 0 0 2px var(--filled); }
+[data-no-glass] .feedback { border-radius: 4px; background: var(--menu); font-size: calc(14px * var(--type)); }
+[data-no-glass] .feedback .error { font-size: calc(12px * var(--type)); }
+
+/* With the keyboard. The ring of a slider needs a gap: its knob is the same color */
+[data-no-glass] :is(button, .pop-up):focus-visible, [data-no-glass] .switch input:focus-visible + span { box-shadow: var(--focus); }
+[data-no-glass] .switch input:checked:focus-visible + span { box-shadow: 0 0 0 2px var(--menu), 0 0 0 4px var(--text); }
+[data-no-glass] input.volume:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--menu), 0 0 0 4px var(--text); }
+
+/* The contrast themes of Windows take our colors away: what was only a color gets an edge, or one of theirs */
+@media (forced-colors: active) {
+  [data-no-glass]:root { --on: Highlight; --on-knob: HighlightText; --off: ButtonText; --filled: Highlight; --track: ButtonText; --text: CanvasText; --menu: Canvas; }
+  [data-no-glass] .tabs button::before, [data-no-glass] .new-dot { forced-color-adjust: none; background: ButtonText; }
+  [data-no-glass] .steps i { forced-color-adjust: none; background: CanvasText; }
+  [data-no-glass] .page::-webkit-scrollbar-thumb { background-color: ButtonText; }
+  [data-no-glass] :is(button, .pop-up, .fold):focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
+  [data-no-glass] .card > *, [data-no-glass] :is(.glass, .pop-up, .feedback) { border: 1px solid; }
+  [data-no-glass] .switch span, [data-no-glass] input.volume, [data-no-glass] .tabs button.on::after, [data-no-glass] .layout.on .drawing { forced-color-adjust: none; }
+}

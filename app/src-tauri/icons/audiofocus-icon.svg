@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:1.5;"><g opacity="1"><g fill="#fff">
+    <g id="WAVE">
+    </g>
+    <g transform="matrix(1.606805,0,0,1.606805,87,87)">
+        <path d="M500.243,144.515C518.629,180.535 529,221.316 529,264.5C529,281.225 527.444,297.589 524.47,313.456" style="fill:none;stroke:#fff;stroke-width:52.9px;"/>
+    </g>
+    <g transform="matrix(1.606805,0,0,1.606805,87,87)">
+        <path d="M457.591,445.191C409.312,496.757 340.642,529 264.5,529C165.465,529 79.07,474.453 33.744,393.79" style="fill:none;stroke:#fff;stroke-width:52.9px;"/>
+    </g>
+    <g transform="matrix(1.606805,0,0,1.606805,87,87)">
+        <path d="M0.832,285.614C0.281,278.648 0,271.607 0,264.5C0,118.518 118.518,0 264.5,0C295.989,0 326.201,5.515 354.221,15.63" style="fill:none;stroke:#fff;stroke-width:52.9px;"/>
+    </g>
+    <g transform="matrix(0,0.948761,-1.054179,0,1103.563092,24.457814)">
+        <path d="M513.873,398L656.164,682.582L371.582,682.582L513.873,398Z" style="stroke:#fff;stroke-width:84.76px;stroke-linejoin:round;"/>
+    </g>
+</g></g></svg>

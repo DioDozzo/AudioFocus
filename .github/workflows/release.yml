@@ -1,0 +1,144 @@
+# A tag like v0.9.1, made by `npm run release` (app/release.mjs): the files of that version, on a real Mac and a
+# real Windows, in a draft that only we see. Nothing here makes it public.
+# Secrets: APPLE_CERTIFICATE (the .p12 in base64) and its _PASSWORD, TAURI_SIGNING_PRIVATE_KEY and its _PASSWORD.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  check:
+    name: The number of the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node app/release.mjs check "$GITHUB_REF_NAME"
+
+  mac:
+    name: Mac
+    needs: check
+    runs-on: xcode-27 # the tools of Apple that AudioFocus is made with: they change how it looks
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - &tests
+        name: Tests
+        working-directory: app
+        shell: bash
+        run: |
+          npm ci
+          npm run build
+          (cd src-tauri && cargo test --locked)
+      - name: Our certificate
+        # Tauri would only take a certificate made by Apple: we put ours where codesign finds it
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          password="$(openssl rand -hex 16)"
+          printf %s "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$CERTIFICATE_PASSWORD" -k "$keychain" -f pkcs12 -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain
+      - name: Disk image and update
+        working-directory: app
+        env: &key
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          npm run build:mac
+          mkdir "$RUNNER_TEMP/files"
+          cd src-tauri/target/aarch64-apple-darwin/release/bundle
+          mv dmg/AudioFocus-mac-apple-silicon.dmg macos/AudioFocus-mac-apple-silicon.app.tar.gz* "$RUNNER_TEMP/files/"
+      - name: Signed with the certificate in the README
+        # With another one macOS would take it for another app, and ask for all the permissions again
+        run: |
+          ours="$(grep -oE '^[0-9a-f]{64}$' README.md)"
+          cd "$RUNNER_TEMP"
+          mkdir update image
+          tar -xzf files/AudioFocus-mac-apple-silicon.app.tar.gz -C update
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint image files/AudioFocus-mac-apple-silicon.dmg
+          for app in update/AudioFocus.app image/AudioFocus.app; do
+            codesign --verify --strict "$app"
+            codesign -d --extract-certificates=certificate- "$app"
+            test "$(shasum -a 256 certificate-0 | cut -d ' ' -f 1)" = "$ours"
+            test "$(lipo -archs "$app/Contents/MacOS/app")" = arm64
+          done
+          hdiutil detach -quiet image
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          path: ${{ runner.temp }}/files/
+          if-no-files-found: error
+          retention-days: 30 # as long as GitHub lets you retry: a retry takes the files of the part that worked
+
+  windows:
+    name: Windows
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - run: git config --global core.autocrlf false # the files as they are
+      - *checkout
+      - *node
+      - *tests
+      - name: Installer
+        working-directory: app
+        shell: bash
+        env: *key
+        run: |
+          sh build-windows.sh
+          mkdir -p "$RUNNER_TEMP/files"
+          cd src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis
+          installer="AudioFocus_${GITHUB_REF_NAME#v}_x64-setup.exe"
+          mv "$installer" "$RUNNER_TEMP/files/AudioFocus-windows-setup.exe"
+          mv "$installer.sig" "$RUNNER_TEMP/files/AudioFocus-windows-setup.exe.sig"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: ${{ runner.temp }}/files/
+          if-no-files-found: error
+          retention-days: 30
+
+  draft:
+    name: Draft
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+          merge-multiple: true
+      - name: What the "Update" button reads
+        run: node app/latest.mjs files "${GITHUB_REF_NAME#v}" "$GITHUB_REPOSITORY"
+      - name: The draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if draft="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2> /dev/null)"; then
+            test "$draft" = true # never touch one that is already public
+            gh release upload "$GITHUB_REF_NAME" files/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag --title "AudioFocus ${GITHUB_REF_NAME#v}" --notes ""
+          fi

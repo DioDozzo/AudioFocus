@@ -1,0 +1,62 @@
+/* The small window of the icon on Windows (panel.rs): the menu of macOS, with the colors of the taskbar and
+   the letters of the computer, like the menus around it. The sliders are those of Windows 10, in black and
+   white like the rest of AudioFocus. */
+:root {
+  color-scheme: dark;
+  --back: #2b2b2b;
+  --edge: #454545;
+  --text: rgba(255, 255, 255, 0.92);
+  --muted: rgba(255, 255, 255, 0.6);
+  --line: rgba(255, 255, 255, 0.12);
+  --hover: rgba(255, 255, 255, 0.08);
+  --track: rgba(255, 255, 255, 0.45);
+  --filled: #fff;
+  font: 13px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+:root.light {
+  color-scheme: light;
+  --back: #f6f6f6;
+  --edge: #c9c9c9;
+  --text: rgba(0, 0, 0, 0.88);
+  --muted: rgba(0, 0, 0, 0.6);
+  --line: rgba(0, 0, 0, 0.1);
+  --hover: rgba(0, 0, 0, 0.06);
+  --track: rgba(0, 0, 0, 0.4);
+  --filled: #1b1b1b;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--back); color: var(--text); user-select: none; -webkit-user-select: none; cursor: default; }
+/* 300 is WIDTH in volumes.ts */
+main { width: 300px; max-height: 100vh; padding: 5px; display: flex; flex-direction: column; border: 1px solid var(--edge); }
+.round main { border-color: transparent; } /* Windows 11 draws the edge */
+main > * { flex: none; }
+[hidden] { display: none !important; }
+
+.line { position: relative; width: 100%; height: 32px; padding: 0 10px 0 27px; border: none; border-radius: 4px; background: none; font: inherit; color: inherit;
+        text-align: left; cursor: default; display: flex; align-items: center; outline: none; }
+.line:hover:not(:disabled) { background: var(--hover); }
+.line:focus-visible { box-shadow: inset 0 0 0 2px var(--muted); }
+.line:disabled { color: var(--muted); opacity: 0.7; }
+.line[aria-checked="true"]::before { content: ""; position: absolute; left: 11px; top: 10px; width: 4px; height: 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(42deg); }
+.line.update::before { content: ""; position: absolute; left: 10px; top: 13px; width: 7px; height: 7px; border-radius: 50%; background: #ff6b2c; }
+hr { width: calc(100% - 20px); height: 1px; margin: 5px 10px; border: none; background: var(--line); }
+h1 { margin: 2px 0 3px; padding-left: 10px; font-size: 11px; line-height: 16px; font-weight: 600; color: var(--muted); }
+
+/* More apps than the screen has room for: only the volumes scroll */
+.apps { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.app { height: 34px; padding: 0 9px 0 10px; display: flex; align-items: center; gap: 8px; }
+.symbol { flex: none; width: 16px; height: 16px; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.symbol.drawn { background: var(--text); mask: var(--symbol) center / contain no-repeat; }
+.name { flex: none; width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+output { flex: none; width: 34px; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); }
+input { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 24px; margin: 0; background: transparent; outline: none; }
+input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--filled) 0 var(--fill), var(--track) var(--fill) 100%); }
+input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 8px; height: 20px; margin-top: -8px; border-radius: 4px; background: var(--filled); }
+input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--back), 0 0 0 4px var(--muted); }
+
+/* With a contrast theme of Windows: what is only a color takes one of its own, or it would disappear */
+@media (forced-colors: active) {
+  :root, :root.light { --text: CanvasText; --muted: CanvasText; --line: CanvasText; --back: Canvas; --filled: Highlight; --track: CanvasText; }
+  .symbol, input, hr, .line.update::before { forced-color-adjust: none; }
+  .line:is(:hover, :focus-visible):not(:disabled) { outline: 2px solid Highlight; outline-offset: -2px; }
+}

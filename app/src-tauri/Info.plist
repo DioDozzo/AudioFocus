@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>AudioFocus pauses and resumes your music (Spotify, Apple Music) and your films (QuickTime, TV).</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>AudioFocus changes the volume of the apps you lower, and notices when a video is muted. While it does, a purple dot shows in the menu bar.</string>
+</dict>
+</plist>

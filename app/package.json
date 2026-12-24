@@ -1,0 +1,24 @@
+{
+  "name": "AudioFocus",
+  "private": true,
+  "version": "0.3.0",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build && node licenses.mjs",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "build:windows": "sh build-windows.sh",
+    "build:mac": "sh build-mac.sh",
+    "release": "node release.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.3",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16"
+  }
+}
