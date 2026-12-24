@@ -15,7 +15,7 @@ Desktop.ini
 .env.*
 !.env.example
 
-# Node / TypeScript (future monorepo)
+# Node / TypeScript
 node_modules/
 dist/
 build/
@@ -24,7 +24,7 @@ coverage/
 .npm/
 .pnpm-store/
 
-# Rust / Tauri (future app)
+# Rust / Tauri
 target/
 src-tauri/target/
 
@@ -37,9 +37,4 @@ web-ext-artifacts/
 *.crx
 *.xpi
 *.dmg
-
-# Design source (Vectorcraft)
-*.vectorcraft
-# Local tests (not committed)
-tests-local/
 
