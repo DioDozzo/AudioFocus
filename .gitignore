@@ -40,7 +40,6 @@ web-ext-artifacts/
 
 # Design source (Vectorcraft)
 *.vectorcraft
-# Local tests (not committed), except the tools that drive the Windows PC
-tests-local/*
-!tests-local/pc/
+# Local tests (not committed)
+tests-local/
 
