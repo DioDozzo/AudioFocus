@@ -58,6 +58,7 @@ const BUILT_IN: &[(&str, &str, Role)] = &[
     ("discord.exe", "Discord", Role::Call),
     ("slack.exe", "Slack", Role::Call),
     ("microsoft.media.player.exe", "Media Player", Role::Call),
+    ("wmplayer.exe", "Windows Media Player", Role::Call), // the old one, still in Windows 11
     ("video.ui.exe", "Movies & TV", Role::Call),
 ];
 
@@ -93,7 +94,7 @@ pub const GAMES: &[Game] = &[
     Game { name: "League of Legends", mac: &["com.riotgames.LeagueofLegends"], windows: &["league of legends.exe", "leagueclient.exe", "leagueclientux.exe", "leagueclientuxrender.exe"] },
     Game { name: "Valorant", mac: &[], windows: &["valorant-win64-shipping.exe", "valorant.exe"] },
     // The Java edition runs as "java", like any program written in Java: only its launcher is here
-    Game { name: "Minecraft", mac: &["com.mojang.minecraftlauncher"], windows: &["minecraft.windows.exe", "minecraftlauncher.exe"] },
+    Game { name: "Minecraft", mac: &["com.mojang.minecraftlauncher"], windows: &["minecraft.windows.exe", "minecraftlauncher.exe", "minecraft.exe"] },
     Game { name: "Roblox", mac: &["com.roblox.RobloxPlayer"], windows: &["robloxplayerbeta.exe"] },
     Game { name: "Dota 2", mac: &["com.valvesoftware.dota2"], windows: &["dota2.exe"] },
     Game { name: "PUBG", mac: &[], windows: &["tslgame.exe"] },
