@@ -54,6 +54,7 @@ windows = { version = "0.58", features = [
   "Win32_Storage_Packaging_Appx",
   "Win32_Graphics_Gdi",
   "Win32_Graphics_Dwm",
+  "Wdk_System_Threading",
 ] }
 png = "0.18"
 base64 = "0.22"

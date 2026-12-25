@@ -51,12 +51,24 @@ const BUILT_IN: &[(&str, &str, Role)] = &[
     ("com.apple.TV", "TV", Role::Call),
 ];
 #[cfg(not(target_os = "macos"))]
-const BUILT_IN: &[(&str, &str, Role)] = &[
+use BUILT_IN_WINDOWS as BUILT_IN;
+
+/// Tested on the Mac too.
+#[cfg(any(not(target_os = "macos"), test))]
+const BUILT_IN_WINDOWS: &[(&str, &str, Role)] = &[
     ("spotify.exe", "Spotify", Role::Music),
     ("applemusic.exe", "Apple Music", Role::Music),
     ("whatsapp.root.exe", "WhatsApp", Role::Call),
     ("discord.exe", "Discord", Role::Call),
     ("slack.exe", "Slack", Role::Call),
+    ("zoom.exe", "Zoom", Role::Call),
+    ("ms-teams.exe", "Microsoft Teams", Role::Call),
+    ("telegram.exe", "Telegram", Role::Call), // from the Store too
+    ("viber.exe", "Viber", Role::Call),
+    ("signal.exe", "Signal", Role::Call),
+    // The meetings only. The Webex app may listen for the devices near you with the microphone also without a
+    // call: it would pause the music for as long as it's open
+    ("atmgr.exe", "Webex Meetings", Role::Call),
     ("microsoft.media.player.exe", "Media Player", Role::Call),
     ("wmplayer.exe", "Windows Media Player", Role::Call), // the old one, still in Windows 11
     ("video.ui.exe", "Movies & TV", Role::Call),
@@ -143,9 +155,12 @@ const NOT_ADDABLE: &[&str] = &[
     "com.brave.Browser",
     "com.operasoftware.Opera",
 ];
-/// AudioFocus itself isn't here: `programs` never names it.
 #[cfg(not(target_os = "macos"))]
-pub const NOT_ADDABLE: &[&str] = &["firefox.exe", "chrome.exe", "msedge.exe", "arc.exe", "brave.exe", "vivaldi.exe", "opera.exe"];
+pub use NOT_ADDABLE_WINDOWS as NOT_ADDABLE;
+
+/// AudioFocus itself isn't here: `programs` never names it.
+#[cfg(any(not(target_os = "macos"), test))]
+pub const NOT_ADDABLE_WINDOWS: &[&str] = &["firefox.exe", "chrome.exe", "msedge.exe", "arc.exe", "brave.exe", "vivaldi.exe", "opera.exe"];
 
 pub fn all(disabled: &[String], added: &[AddedApp], removed: &[String]) -> Vec<AppEntry> {
     let built_in = BUILT_IN
@@ -187,6 +202,26 @@ pub fn same_app(app: &str, process: &str) -> bool {
 /// On Windows the launcher of a game and the game have nothing in common in their names.
 fn same_game(app: &str, process: &str, programs: impl Fn(&Game) -> &'static [&'static str]) -> bool {
     GAMES.iter().any(|game| [app, process].iter().all(|id| programs(game).contains(id)))
+}
+
+/// On Windows, programs that play for the app that opened them: the web pages inside an app, and the meetings of
+/// Zoom.
+#[cfg(any(windows, test))]
+pub fn plays_for_its_opener(program: &str) -> bool {
+    ["msedgewebview2.exe", "cpthost.exe"].contains(&program)
+}
+
+/// The app that web pages inside an app are made for, from the command line of msedgewebview2.exe. In small letters.
+#[cfg(any(windows, test))]
+pub fn made_for(command_line: &str) -> Option<String> {
+    let (before, name) = command_line.split_once("--webview-exe-name=")?;
+    // A name with spaces has quotes, around it or around the whole argument
+    let name = match name.strip_prefix('"') {
+        Some(quoted) => quoted.split('"').next()?,
+        None if before.ends_with('"') => name.split('"').next()?,
+        None => name.split(char::is_whitespace).next()?,
+    };
+    (!name.is_empty()).then(|| name.to_lowercase())
 }
 
 /// The name that stands for all the programs of a game, so that the list has it once.
@@ -482,6 +517,66 @@ mod tests {
         assert!(!one("discord.exe", "discord.exe"), "not a game");
         assert_eq!(one_name("leagueclientux.exe", |game| game.windows), "league of legends.exe");
         assert_eq!(one_name("discord.exe", |game| game.windows), "discord.exe");
+    }
+
+    #[test]
+    fn the_call_apps_of_windows_are_in_the_list() {
+        for (id, name) in [
+            ("whatsapp.root.exe", "WhatsApp"),
+            ("discord.exe", "Discord"),
+            ("slack.exe", "Slack"),
+            ("zoom.exe", "Zoom"),
+            ("ms-teams.exe", "Microsoft Teams"),
+            ("telegram.exe", "Telegram"),
+            ("viber.exe", "Viber"),
+            ("signal.exe", "Signal"),
+            ("atmgr.exe", "Webex Meetings"),
+        ] {
+            assert!(BUILT_IN_WINDOWS.contains(&(id, name, Role::Call)), "{name}");
+        }
+        // It may keep the microphone on without a call, to find the devices near you: the music would never come back
+        assert!(!BUILT_IN_WINDOWS.iter().any(|(id, _, _)| *id == "ciscocollabhost.exe"));
+    }
+
+    #[test]
+    fn the_names_of_the_windows_apps_can_be_found_and_are_only_theirs() {
+        for (id, name, _) in BUILT_IN_WINDOWS {
+            assert!(id.ends_with(".exe") && *id == id.to_lowercase(), "{id}");
+            assert_eq!(BUILT_IN_WINDOWS.iter().filter(|(i, n, _)| i == id || n == name).count(), 1, "{id}");
+            assert!(!GAMES.iter().any(|game| game.windows.contains(id)), "{id} is a game");
+            assert!(!NOT_ADDABLE_WINDOWS.contains(id), "{id} is a browser");
+            assert!(!plays_for_its_opener(id), "{id} would count as the program that opened it");
+        }
+    }
+
+    #[test]
+    fn the_sound_of_a_helper_belongs_to_the_app_that_opened_it() {
+        for helper in ["msedgewebview2.exe", "cpthost.exe"] {
+            assert!(plays_for_its_opener(helper), "{helper}");
+        }
+        assert!(!plays_for_its_opener("ms-teams.exe") && !plays_for_its_opener("explorer.exe"));
+    }
+
+    #[test]
+    fn the_web_pages_inside_an_app_say_which_app_it_is() {
+        let of = |arguments: &str| made_for(&format!(r#""C:\Program Files (x86)\Microsoft\EdgeWebView\msedgewebview2.exe" {arguments}"#));
+        assert_eq!(of("--type=renderer --webview-exe-name=ms-teams.exe --lang=en-US").as_deref(), Some("ms-teams.exe"));
+        assert_eq!(of("--webview-exe-name=WhatsApp.Root.exe").as_deref(), Some("whatsapp.root.exe"));
+        assert_eq!(of(r#"--webview-exe-name="My App.exe" --lang=en-US"#).as_deref(), Some("my app.exe"));
+        assert_eq!(of(r#""--webview-exe-name=My App.exe" --lang=en-US"#).as_deref(), Some("my app.exe"));
+        for nothing in ["--type=crashpad-handler", "--webview-exe-name=", "--webview-exe-name= --lang=en-US"] {
+            assert_eq!(of(nothing), None, "{nothing}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_call_app_you_added_that_is_built_in_now_is_there_once() {
+        let added = [AddedApp { id: "zoom.exe".into(), name: "Zoom Meetings".into(), role: Role::Sound }];
+        let apps = all(&["zoom.exe".into()], &added, &[]);
+        let zoom: Vec<_> = apps.iter().filter(|a| a.id == "zoom.exe").collect();
+        assert!(zoom.len() == 1 && zoom[0].name == "Zoom" && zoom[0].role == Role::Call);
+        assert!(!zoom[0].added && !zoom[0].enabled, "switched off, as you left it");
     }
 
     /// Reads the apps using the audio now: run with `cargo test -- --ignored --nocapture`
