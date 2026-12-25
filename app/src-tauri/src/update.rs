@@ -12,7 +12,8 @@ use tauri_plugin_updater::{Error, UpdaterExt};
 
 /// Where you download AudioFocus by hand. What we ask GitHub is in tauri.conf.json.
 const LATEST_PAGE: &str = "https://github.com/DioDozzo/AudioFocus/releases/latest";
-const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
+/// Often: the app stays open for days, and a day late is too late for a fix
+const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 /// After no answer: no internet, or no release yet
 const AGAIN: Duration = Duration::from_secs(60 * 60);
 /// How often we look at the clock. With `tauri dev` also at the file that pretends an update
