@@ -583,8 +583,15 @@ pub fn set_app_enabled(app: AppHandle, hub: State<Hub>, id: String, enabled: boo
     Ok(())
 }
 
+/// The apps you can add. `look_again`: you opened the list of the installed ones, and may have a new one.
 #[tauri::command]
-pub async fn audio_apps(hub: State<'_, Hub>) -> Result<Vec<Candidate>, String> {
+pub async fn audio_apps(hub: State<'_, Hub>, look_again: Option<bool>) -> Result<Vec<Candidate>, String> {
+    #[cfg(windows)]
+    if look_again == Some(true) {
+        crate::installed::read_again();
+    }
+    #[cfg(not(windows))]
+    let _ = look_again;
     let known = hub.state.lock().unwrap().apps.clone();
     // Not on the main thread: looking an app up can take a moment the first time
     tauri::async_runtime::spawn_blocking(move || crate::apps::candidates(&known)).await.map_err(|e| e.to_string())

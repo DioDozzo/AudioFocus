@@ -213,13 +213,15 @@ pub struct Candidate {
     pub name: String,
     /// What it would be if you added it now
     pub role: Role,
+    /// It's here only because it's on this computer: we haven't heard it. Never on the Mac
+    pub installed: bool,
 }
 
 pub fn candidates(known: &[AppEntry]) -> Vec<Candidate> {
     // The built-in apps you removed are always there to add back, playing or not
     let removed = removed_built_ins(known).into_iter().filter_map(|id| {
         let (name, role) = built_in(&id)?;
-        Some(Candidate { id, name: name.to_string(), role })
+        Some(Candidate { id, name: name.to_string(), role, installed: false })
     });
     let mut found: Vec<Candidate> = Vec::new();
     for (program, video_or_call) in crate::sound_sources::programs_using_audio() {
@@ -229,15 +231,46 @@ pub fn candidates(known: &[AppEntry]) -> Vec<Candidate> {
         if let Some(f) = found.iter_mut().find(|f| one_app(&f.id, &app.id) && video_or_call) {
             f.role = role;
         }
-        let taken = known.iter().any(|k| same_app(&k.id, &app.id))
-            || NOT_ADDABLE.iter().any(|id| same_app(id, &app.id))
-            || found.iter().any(|f| one_app(&f.id, &app.id));
-        if !taken {
+        if !is_taken(&app.id, known, &found) {
             found.push(Candidate { role, ..app });
         }
     }
     found.sort_by_key(|c| c.name.to_lowercase());
-    removed.chain(found).collect()
+    with_installed(removed.chain(found).collect(), installed(), known)
+}
+
+/// In your list, in the ones to add, or not to add at all.
+fn is_taken(id: &str, known: &[AppEntry], found: &[Candidate]) -> bool {
+    known.iter().any(|k| same_app(&k.id, id))
+        || NOT_ADDABLE.iter().any(|browser| same_app(browser, id))
+        || found.iter().any(|f| one_app(&f.id, id))
+}
+
+/// After the apps we heard, the others of this computer: (ID, name in the Start menu).
+fn with_installed(mut list: Vec<Candidate>, installed: Vec<(String, String)>, known: &[AppEntry]) -> Vec<Candidate> {
+    let heard = list.len();
+    for (id, name) in installed {
+        if !is_taken(&id, known, &list) {
+            // It plays nothing now to tell from: like an app with videos and calls, so that its notifications don't count
+            let role = built_in(&id).map_or_else(|| role_when_added(&id, true), |(_, role)| role);
+            list.push(Candidate { name: our_name(&id).map_or(name, String::from), id, role, installed: true });
+        }
+    }
+    list[heard..].sort_by_key(|c| c.name.to_lowercase());
+    list
+}
+
+/// How we call an app we know, whatever its program says.
+fn our_name(id: &str) -> Option<&'static str> {
+    game(id).map(|game| game.name).or(built_in(id).map(|(name, _)| name))
+}
+
+/// The apps of this computer, as we read them last.
+fn installed() -> Vec<(String, String)> {
+    #[cfg(windows)]
+    return crate::installed::known().into_iter().map(|app| (one_name(&app.id, |game| game.windows).to_string(), app.name)).collect();
+    #[cfg(not(windows))]
+    Vec::new()
 }
 
 /// The app a program belongs to, e.g. "Discord Helper (Renderer)" → Discord. Remembered: Spotlight
@@ -294,7 +327,7 @@ fn look_up_app(bundle_id: &str) -> Option<Candidate> {
     let id = read("CFBundleIdentifier")?;
     let file_name = || app.rsplit('/').next().map(|f| f.trim_end_matches(".app").to_string());
     let name = read("CFBundleDisplayName").or_else(|| read("CFBundleName")).or_else(file_name)?;
-    Some(Candidate { role: built_in(&id).map_or(Role::Sound, |(_, role)| role), id, name })
+    Some(Candidate { role: built_in(&id).map_or(Role::Sound, |(_, role)| role), id, name, installed: false })
 }
 
 #[cfg(target_os = "macos")]
@@ -330,9 +363,8 @@ pub fn symbol(id: &str) -> Option<String> {
 #[cfg(windows)]
 pub fn find_app(program: &str) -> Option<Candidate> {
     let app = crate::programs::seen(program).filter(|app| !app.of_windows)?;
-    let known = game(&app.id).map(|game| game.name).or(built_in(&app.id).map(|(name, _)| name));
     let id = one_name(&app.id, |game| game.windows).to_string();
-    Some(Candidate { role: Role::Sound, name: known.map_or(app.name, String::from), id })
+    Some(Candidate { role: Role::Sound, name: our_name(&app.id).map_or(app.name, String::from), id, installed: false })
 }
 
 #[cfg(test)]
@@ -400,6 +432,25 @@ mod tests {
         let added = [AddedApp { id: "com.roblox.RobloxPlayer".into(), name: "Roblox".into(), role: Role::Call }];
         let roblox = all(&[], &added, &[]).pop().unwrap();
         assert!(roblox.role == Role::Sound && roblox.added);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_apps_of_the_computer_come_after_the_ones_we_heard() {
+        let known = all(&[], &[], &["com.hnc.Discord".into()]);
+        let heard = Candidate { id: "us.zoom.xos".into(), name: "Zoom".into(), role: Role::Sound, installed: false };
+        let on_this_computer = ["us.zoom.xos", "org.videolan.vlc", "com.spotify.client", "com.google.Chrome", "com.roblox.RobloxPlayer", "com.hnc.Discord", "app.beta"];
+        let named = on_this_computer.map(|id| (id.to_string(), format!("{} (Start menu)", id.rsplit('.').next().unwrap()))).to_vec();
+        let list = with_installed(vec![heard], named, &known);
+        let list: Vec<_> = list.iter().map(|c| (c.name.as_str(), c.role, c.installed)).collect();
+        // Not Spotify, already in your list, nor a browser. The ones we know with our name
+        assert_eq!(list, [
+            ("Zoom", Role::Sound, false),
+            ("beta (Start menu)", Role::Call, true),
+            ("Discord", Role::Call, true),
+            ("Roblox", Role::Sound, true),
+            ("vlc (Start menu)", Role::Call, true),
+        ]);
     }
 
     #[test]

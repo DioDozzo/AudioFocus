@@ -66,6 +66,9 @@ export const en = {
   add: "Add",
   addTitle: "Add an app",
   addAppHelp: "Is an app missing? Play something in it and it shows up here.",
+  addAppHelpWindows: "Is an app missing? Choose it from the installed ones. If it isn't there, play something in it and it shows up here.",
+  showInstalled: "Show installed apps",
+  hideInstalled: "Hide installed apps",
   remove: "Remove",
 
   devices: "Audio devices",

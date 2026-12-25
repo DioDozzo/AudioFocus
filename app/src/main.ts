@@ -34,7 +34,8 @@ interface View {
 }
 /** `id`: a number on the Mac, a text on Windows */
 interface Device { id: number | string; name: string; output: boolean; input: boolean; default_output: boolean; default_input: boolean }
-interface Candidate { id: string; name: string; role: Role }
+/** `installed`: only found on this computer, not heard. Never on the Mac */
+interface Candidate { id: string; name: string; role: Role; installed: boolean }
 interface MixerApp { id: string; name: string; volume: number; playing: boolean; error: string | null }
 
 const root = document.querySelector<HTMLElement>("#app")!;
@@ -45,6 +46,7 @@ let tab = "general";
 // The apps you can add. They stay until AudioFocus quits (closing the window only
 // hides it): an app that goes quiet doesn't disappear just when you want to press its +
 const candidates = new Map<string, Candidate>();
+let showInstalled = false; // the installed apps, under the ones that played
 let error = "";
 const mixer = new Map<string, MixerApp>();
 let windowClosed = document.hidden; // the window is only hidden, and goes on hearing "changed"
@@ -86,6 +88,7 @@ async function fold(node: Element | null | undefined, open: boolean) {
   const folding = node.animate(open ? [shut, full] : [full, shut], { duration: 250, easing: "ease-in-out", fill: open ? "none" : "forwards" });
   // While the window is covered nothing moves: don't wait for it
   await Promise.race([folding.finished.catch(() => {}), new Promise((r) => setTimeout(r, 400))]);
+  if (open) folding.cancel(); // if it hasn't moved, it's open anyway
   dragging = false;
 }
 
@@ -354,13 +357,24 @@ const DRAWN: Record<string, string> = {
   "sf:minus.circle.fill": new URL("./assets/minus.svg", import.meta.url).href,
 };
 
+/** Many symbols arrive together: the window is drawn once for all of them. */
+let soon = false;
+function drawSoon() {
+  if (soon) return;
+  soon = true;
+  setTimeout(() => {
+    soon = false;
+    if (!dragging) draw();
+  }, 50);
+}
+
 function symbol(app: { id: string; name?: string }) {
   if (!symbols.has(app.id)) {
     symbols.set(app.id, view.system_mixer ? DRAWN[app.id] ?? "" : "");
     invoke<string | null>("app_symbol", { id: app.id }).then((png) => {
       if (!png) return;
       symbols.set(app.id, `data:image/png;base64,${png}`);
-      if (!dragging) draw();
+      drawSoon();
     });
   }
   const src = symbols.get(app.id);
@@ -387,7 +401,7 @@ function apps() {
     node.prepend(el("button", { class: "round", title: `${t.remove} ${app.name}`, ariaLabel: `${t.remove} ${app.name}`,
       onclick: async () => {
         await fold(node, false);
-        candidates.set(app.id, { id: app.id, name: app.name, role: app.role }); // right below, if you change your mind
+        candidates.set(app.id, { id: app.id, name: app.name, role: app.role, installed: false }); // right below, if you change your mind
         await act("remove_app", { id: app.id });
       } }, symbol({ id: "sf:minus.circle.fill", name: "−" })));
     return node;
@@ -403,7 +417,10 @@ function apps() {
 /** True if the list looks different. */
 function updateCandidates(now: Candidate[]): boolean {
   const before = JSON.stringify([...candidates.values()]);
+  // One you uninstalled goes away; one we heard stays
+  for (const c of [...candidates.values()]) if (c.installed) candidates.delete(c.id);
   for (const c of now) {
+    if (c.installed && candidates.has(c.id)) continue; // heard before: what it played tells more
     // Once seen in a video or a call, it stays an app for those: now it may only be paused
     const role = candidates.get(c.id)?.role === "call" ? "call" : c.role;
     candidates.set(c.id, { ...c, role });
@@ -418,17 +435,34 @@ function addList() {
     const at = view.apps.findIndex((a) => a.id === c.id);
     if (at >= 0) await fold(root.querySelector(".your-apps")?.children[at], true);
   };
+  // Only a +: what counts (its videos and calls, or everything) depends on what it plays now
+  const card = (apps: Candidate[], kind: string) => apps.length > 0 && el("div", { class: `card ${kind}` }, ...apps.map((c) => {
+    const node = row(c.name, "", null, false, symbol(c));
+    node.prepend(el("button", { class: "round", title: `${t.add} ${c.name}`, ariaLabel: `${t.add} ${c.name}`, onclick: () => add(c) },
+      symbol({ id: "sf:plus.circle.fill", name: "+" })));
+    return node;
+  }));
+  const installed = list.filter((c) => c.installed);
   return [
     el("h2", {}, t.addTitle),
-    el("p", { class: "about" }, t.addAppHelp),
-    // Only a +: what counts (its videos and calls, or everything) depends on what it plays now
-    list.length > 0 && el("div", { class: "card" }, ...list.map((c) => {
-      const node = row(c.name, "", null, false, symbol(c));
-      node.prepend(el("button", { class: "round", title: `${t.add} ${c.name}`, ariaLabel: `${t.add} ${c.name}`, onclick: () => add(c) },
-        symbol({ id: "sf:plus.circle.fill", name: "+" })));
-      return node;
-    })),
+    el("p", { class: "about" }, view.system_mixer ? t.addAppHelpWindows : t.addAppHelp),
+    card(list.filter((c) => !c.installed), "heard"),
+    installed.length > 0 && el("button", { class: "glass show-installed", ariaExpanded: String(showInstalled), onclick: toggleInstalled },
+      showInstalled ? t.hideInstalled : t.showInstalled),
+    showInstalled && card(installed, "installed"),
   ];
+}
+
+/** The list opens at once with what AudioFocus knows; an app you just installed comes in a moment. */
+async function toggleInstalled() {
+  if (dragging) return; // still folding
+  const list = () => root.querySelector(".card.installed");
+  if (showInstalled) await fold(list(), false);
+  showInstalled = !showInstalled;
+  draw();
+  if (!showInstalled) return;
+  invoke("audio_apps", { lookAgain: true }); // the answer comes with the next look, every 2 s
+  await fold(list(), true);
 }
 
 /** The device you just chose. The computer takes a moment to change it (longer with Bluetooth): until then
@@ -635,13 +669,13 @@ function browsers() {
 /** The sections you closed, with two columns. By their title; kept for the next time. */
 const closed = new Set<string>(JSON.parse(localStorage.getItem("closed-sections") ?? "[]"));
 
-/** "Add an app" opens by itself when there is an app to add, and is closed when there is none. What you
+/** "Add an app" opens by itself when there is an app you played, and is closed when there is none. What you
     do with it counts until that changes. */
 let addSection: { found: boolean; shut: boolean } | null = null;
 
 function isClosed(title: string, body: Element) {
   if (title !== t.addTitle) return closed.has(title);
-  const found = body.querySelector(".card") !== null; // the list is only there with apps in it
+  const found = body.querySelector(".card.heard") !== null; // the list is only there with apps in it
   if (addSection?.found !== found) addSection = { found, shut: !found };
   return addSection.shut;
 }
@@ -847,6 +881,7 @@ listen("closed", () => {
   closeFeedback();
   windowClosed = true;
   mixer.clear(); // next time only what plays then, and the volumes you lowered
+  showInstalled = false;
   draw();
 });
 window.addEventListener("focus", () => {
