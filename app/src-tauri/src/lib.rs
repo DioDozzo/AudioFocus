@@ -94,7 +94,8 @@ pub fn run() {
             ui::start_update,
             ui::open_download_page,
             ui::open_code_page,
-            feedback::write_email,
+            feedback::send_feedback,
+            feedback::open_privacy_page,
             feedback::show_log,
             #[cfg(windows)]
             panel::panel_view,

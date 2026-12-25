@@ -28,9 +28,6 @@ interface View {
   update: Update | null;
   system_mixer: boolean;
   purple_dot: boolean;
-  system: string;
-  log: string;
-  address: string;
 }
 /** `id`: a number on the Mac, a text on Windows */
 interface Device { id: number | string; name: string; output: boolean; input: boolean; default_output: boolean; default_input: boolean }
@@ -737,49 +734,72 @@ function openSource() {
   return el("button", { class: "open-source", role: "link", title: t.openSourceTitle, onclick: () => invoke("open_code_page") }, t.openSource);
 }
 
-/** Outside #app, so it stays open when the window is drawn again. */
+/** Outside #app, so it stays open when the window is drawn again. Closed before it's sent, it keeps what you wrote. */
 let feedback: HTMLDialogElement | null = null;
 
-function closeFeedback() {
-  feedback?.remove();
-  feedback = null;
+function openFeedback() {
+  if (!feedback) document.body.append(feedback = newFeedback());
+  if (!feedback.open) feedback.showModal();
 }
 
-function openFeedback() {
-  if (feedback) return;
-  const failed = el("p", { class: "error", role: "alert", hidden: true }, t.emailFailed);
-  const write = async () => {
-    try {
-      await invoke("write_email", { subject: t.emailSubject(view.version), body: t.emailBody(view.version, view.system, view.log) });
-      failed.hidden = true;
-    } catch {
-      failed.hidden = false;
+function closeFeedback() {
+  feedback?.close();
+}
+
+function newFeedback() {
+  let sent = false;
+  // Only Close and Send look like buttons: the others are links, next to what they explain
+  const link = (text: string, onclick: () => void, title = "") => el("button", { class: "link", type: "button", role: "link", title, onclick }, text);
+  const close = () => el("button", { class: "glass", type: "button", onclick: closeFeedback }, t.close);
+  // As long as the website lets them be: functions/feedback.js
+  const message = el("textarea", { class: "field", rows: 5, maxLength: 5000, placeholder: t.feedbackExample, ariaLabel: t.feedbackMessage, autofocus: true });
+  const email = el("input", { class: "field", type: "email", maxLength: 254, placeholder: t.feedbackEmailExample, autocomplete: "email" });
+  const failed = el("p", { class: "error", role: "alert" });
+  const send = el("button", { class: "glass on", type: "submit" }, t.send);
+
+  const waiting = (on: boolean) => {
+    for (const control of [message, email, send]) control.disabled = on;
+    send.textContent = on ? t.sending : t.send;
+  };
+  const submit = async (e: Event) => {
+    e.preventDefault();
+    failed.textContent = "";
+    if (!/^([^\s@]+@[^\s@]+\.[^\s@]+)?$/.test(email.value)) {
+      failed.textContent = t.feedbackFailed.email;
+      email.focus();
+      return;
     }
+    waiting(true);
+    try {
+      await invoke("send_feedback", { message: message.value, email: email.value });
+    } catch (why) {
+      waiting(false);
+      failed.textContent = t.feedbackFailed[why as "offline" | "limit" | "failed"] ?? t.feedbackFailed.failed;
+      send.focus();
+      return;
+    }
+    sent = true;
+    if (!dialog.open) return forget();
+    const done = close();
+    dialog.replaceChildren(el("h2", {}, t.feedback), el("p", { role: "status" }, t.feedbackSent), el("div", { class: "end" }, done));
+    done.focus();
   };
-  const copy = async (e: Event) => {
-    const button = e.currentTarget as HTMLButtonElement;
-    // The old way: it works in every web view, also without asking for the clipboard
-    const text = el("textarea", { class: "to-copy", value: view.address, readOnly: true });
-    feedback!.append(text);
-    text.select();
-    const done = document.execCommand("copy");
-    text.remove();
-    if (!done) return;
-    button.textContent = t.copied;
-    setTimeout(() => { button.textContent = t.copyAddress; }, 1500);
+  /** The next one starts empty. */
+  const forget = () => {
+    dialog.remove();
+    feedback = null;
   };
-  const button = (text: string, onclick: (e: Event) => void) => el("button", { class: "glass", onclick }, text);
-  feedback = el("dialog", { class: "feedback", ariaLabel: t.feedback, tabIndex: -1, onclose: closeFeedback },
+  const dialog = el("dialog", { class: "feedback", ariaLabel: t.feedback, onclose: () => { if (sent) forget(); } },
     el("h2", {}, t.feedback),
-    el("p", { class: "help" }, t.feedbackAbout),
-    button(t.writeEmail, write),
-    failed,
-    el("p", { class: "help" }, t.logAbout),
-    button(t.showLog, () => invoke("show_log")),
-    el("div", { class: "end" }, el("span", { class: "help" }, t.noEmailProgram), button(t.copyAddress, copy), button(t.close, closeFeedback)));
-  document.body.append(feedback);
-  feedback.showModal();
-  feedback.focus(); // not its first button, which would have a ring around it
+    el("form", { noValidate: true, onsubmit: submit },
+      el("p", { class: "help" }, t.feedbackAbout),
+      message,
+      el("label", {}, t.feedbackEmail, email),
+      el("p", { class: "help" }, t.logAbout),
+      el("p", { class: "help links" }, link(t.showLog, () => invoke("show_log")), link(t.privacy, () => invoke("open_privacy_page"), t.privacyTitle)),
+      failed,
+      el("div", { class: "end" }, close(), send)));
+  return dialog;
 }
 
 function updateButton(update: Update) {

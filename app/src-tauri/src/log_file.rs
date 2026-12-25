@@ -1,5 +1,5 @@
 // The log on disk: the installed app has no terminal to write to. "Show log" in the settings opens its
-// folder, so you can attach it to an email.
+// folder, and "Send" in Feedback sends the end of it.
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -7,6 +7,7 @@ use std::sync::{Mutex, OnceLock};
 
 const LOG_MAX: u64 = 1_000_000;
 const NAME: &str = "log.txt";
+const OLD: &str = "log-old.txt";
 
 struct Log {
     dir: PathBuf,
@@ -28,13 +29,32 @@ impl Log {
     /// When the file gets long it becomes log-old.txt and a new one starts.
     fn write(&mut self, line: &str, max: u64) -> std::io::Result<()> {
         if self.size > max {
-            std::fs::rename(self.dir.join(NAME), self.dir.join("log-old.txt"))?;
+            std::fs::rename(self.dir.join(NAME), self.dir.join(OLD))?;
             *self = Log::open(self.dir.clone())?;
         }
         let end = if cfg!(windows) { "\r\n" } else { "\n" };
         self.size += (line.len() + end.len()) as u64;
         self.file.write_all(format!("{line}{end}").as_bytes())
     }
+}
+
+/// The last `max` bytes of the log, from the start of a line. If it began a short time ago, also the one before.
+pub fn tail(max: usize) -> String {
+    tail_in(&dir(), max)
+}
+
+fn tail_in(dir: &Path, max: usize) -> String {
+    let read = |name: &str| std::fs::read(dir.join(name)).unwrap_or_default();
+    let mut log = read(NAME);
+    if log.len() < max {
+        log = [read(OLD), log].concat();
+    }
+    if log.len() > max {
+        log.drain(..log.len() - max);
+        let line = log.iter().position(|b| *b == b'\n').map_or(0, |end| end + 1);
+        log.drain(..line);
+    }
+    String::from_utf8_lossy(&log).into_owned()
 }
 
 /// On the Mac the folder where apps keep their logs, on Windows %APPDATA%\AudioFocus.
@@ -128,6 +148,21 @@ mod tests {
         // The next AudioFocus goes on in the same file
         Log::open(dir.clone()).unwrap().write("four", 100).unwrap();
         assert_eq!(read("log.txt"), "three\nfour\n");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_end_of_the_log_also_from_the_old_one() {
+        let dir = std::env::temp_dir().join(format!("audiofocus-tail-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(tail_in(&dir, 100), "", "no log yet");
+        std::fs::write(dir.join(NAME), "three\nfour →\n").unwrap();
+        assert_eq!(tail_in(&dir, 100), "three\nfour →\n");
+        std::fs::write(dir.join(OLD), "one\ntwo\n").unwrap();
+        assert_eq!(tail_in(&dir, 100), "one\ntwo\nthree\nfour →\n");
+        assert_eq!(tail_in(&dir, 20), "two\nthree\nfour →\n", "only whole lines");
+        assert_eq!(tail_in(&dir, 10), "four →\n");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

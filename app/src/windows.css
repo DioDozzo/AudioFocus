@@ -125,6 +125,8 @@
 [data-no-glass] .layout.on .drawing { box-shadow: 0 0 0 2px var(--filled); }
 [data-no-glass] .feedback { border-radius: 4px; background: var(--menu); font-size: calc(14px * var(--type)); }
 [data-no-glass] .feedback .error { font-size: calc(12px * var(--type)); }
+[data-no-glass] .feedback .field { border-radius: 4px; box-shadow: inset 0 0 0 1px var(--stroke), inset 0 -1px 0 var(--off); }
+[data-no-glass] .feedback .field:focus { box-shadow: inset 0 0 0 1px var(--stroke), inset 0 -2px 0 var(--filled); }
 
 /* With the keyboard. The ring of a slider needs a gap: its knob is the same color */
 [data-no-glass] :is(button, .pop-up):focus-visible, [data-no-glass] .switch input:focus-visible + span { box-shadow: var(--focus); }
@@ -137,7 +139,7 @@
   [data-no-glass] .tabs button::before, [data-no-glass] .new-dot { forced-color-adjust: none; background: ButtonText; }
   [data-no-glass] .steps i { forced-color-adjust: none; background: CanvasText; }
   [data-no-glass] .page::-webkit-scrollbar-thumb { background-color: ButtonText; }
-  [data-no-glass] :is(button, .pop-up, .fold):focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
-  [data-no-glass] .card > *, [data-no-glass] :is(.glass, .pop-up, .feedback) { border: 1px solid; }
+  [data-no-glass] :is(button, .pop-up, .fold, .field):focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
+  [data-no-glass] .card > *, [data-no-glass] :is(.glass, .pop-up, .feedback, .field) { border: 1px solid; }
   [data-no-glass] .switch span, [data-no-glass] input.volume, [data-no-glass] .tabs button.on::after, [data-no-glass] .layout.on .drawing { forced-color-adjust: none; }
 }
