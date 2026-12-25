@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AudioFocus",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Pauses your music when a video plays in your browser, and resumes it after. Needs the AudioFocus app for Mac or Windows.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA414jHXfoj0HFUNgnh8JChaXppoA0BlHtiu3On+b58VV+vw+K90aT8nNt+bp0H/bfjjKtrIhStOFW0Ydc4qViZpTO3hsCniHuNvtWU5DFIUubSV8zJpptOvsVVCgcf2EtLaD5T9pZN/OIt6VdCswnw3C9LjszM38O4JWw3kqpP+RvABf/d2ou3O5xSmPC43yeUEVlpNpEF4V5+6O7mEmFKwfXfDuSvAKvE0K//s9NFaVRZ/1O4vbAAHTu1cnvRnZjSpSKI3A7SStuhhnCW7JEyUAcq882ZZLsjTy1LLT4OHeDoXB97C93HMtJ4D0FdPfZSVBDLs28WcIvaW/FMHe50QIDAQAB",
   "icons": {
