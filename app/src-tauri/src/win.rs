@@ -95,16 +95,10 @@ pub fn open(address: &str) -> bool {
 
 /// Programs tell Windows where they are, by the name of their file: for the whole computer or only for you.
 pub fn is_installed(program: &str) -> bool {
-    installed_at(program).is_some()
-}
-
-/// Where a program is, if it says so to Windows (App Paths), e.g. chrome.exe.
-pub fn installed_at(program: &str) -> Option<String> {
     let key = HSTRING::from(format!(r"Software\Microsoft\Windows\CurrentVersion\App Paths\{program}"));
-    [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE].into_iter().find_map(|root| {
-        let path = registry_text(root, PCWSTR(key.as_ptr()), PCWSTR::null())?;
-        let path = path.trim_matches('"').to_string();
-        Path::new(&path).exists().then_some(path) // some leave the key behind when you remove them
+    [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE].into_iter().any(|root| {
+        // Some leave the key behind when you remove them
+        registry_text(root, PCWSTR(key.as_ptr()), PCWSTR::null()).is_some_and(|path| Path::new(path.trim_matches('"')).exists())
     })
 }
 

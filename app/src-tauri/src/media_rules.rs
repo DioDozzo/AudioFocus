@@ -39,11 +39,6 @@ const APPS: &[(&str, &str)] = &[
     ("Microsoft.ZuneVideo_8wekyb3d8bbwe!Microsoft.ZuneVideo", "video.ui.exe"),
 ];
 
-/// How Windows calls the apps of the Store that are this ID, e.g. Spotify from the Store for spotify.exe.
-pub fn store_apps_of(id: &str) -> impl Iterator<Item = &'static str> + '_ {
-    APPS.iter().filter(move |(name, of)| name.contains('!') && *of == id).map(|&(name, _)| name)
-}
-
 /// The ID of the app this player belongs to. None: not one of ours.
 pub fn app_of(player: &str) -> Option<&'static str> {
     APPS.iter().find(|(name, _)| name.eq_ignore_ascii_case(player)).map(|&(_, id)| id)

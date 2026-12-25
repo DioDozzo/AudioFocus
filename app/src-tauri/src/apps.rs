@@ -145,7 +145,7 @@ const NOT_ADDABLE: &[&str] = &[
 ];
 /// AudioFocus itself isn't here: `programs` never names it.
 #[cfg(not(target_os = "macos"))]
-const NOT_ADDABLE: &[&str] = &["firefox.exe", "chrome.exe", "msedge.exe", "arc.exe", "brave.exe", "opera.exe"];
+pub const NOT_ADDABLE: &[&str] = &["firefox.exe", "chrome.exe", "msedge.exe", "arc.exe", "brave.exe", "vivaldi.exe", "opera.exe"];
 
 pub fn all(disabled: &[String], added: &[AddedApp], removed: &[String]) -> Vec<AppEntry> {
     let built_in = BUILT_IN

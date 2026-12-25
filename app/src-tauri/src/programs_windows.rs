@@ -201,22 +201,16 @@ pub fn symbol(id: &str) -> Option<String> {
     let made = MADE.lock().unwrap().get(id).cloned();
     let file = crate::settings::settings_path().join("symbols").join(format!("{id}.png"));
     let png = made.or_else(|| {
-        let shell_name = SHELL_NAMES.lock().unwrap().get(id).cloned();
-        let places = match shell_name {
-            Some(shell_name) => vec![shell_name],
-            None => match std::fs::read(&file) {
-                Ok(png) => return Some(png),
-                Err(_) => places_of(id), // it hasn't played since AudioFocus opened
-            },
-        };
-        // The part of Windows with the icons wants a thread that talks only to it
-        let png = std::thread::spawn(move || {
-            unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok().ok()?;
-            let pixels = places.iter().find_map(|place| icon(place));
-            unsafe { CoUninitialize() };
-            pixels
+        let heard = SHELL_NAMES.lock().unwrap().get(id).cloned();
+        if heard.is_none() && let Ok(png) = std::fs::read(&file) {
+            return Some(png);
+        }
+        // Then the Start menu. An app that isn't there, like one you only copied: its program, if it's open
+        let place = heard.or_else(|| crate::installed::icon_of(id)).or_else(|| {
+            let app = open(&[id]).into_iter().find_map(app_of)?;
+            SHELL_NAMES.lock().unwrap().get(&app.id).cloned()
         });
-        let png = png.join().ok().flatten().and_then(|pixels| crate::glyph::png(&pixels));
+        let png = place.and_then(|place| with_shell(move || icon(&place)).flatten()).and_then(|pixels| crate::glyph::png(&pixels));
         let Some(png) = png else {
             log!("{id}: no symbol from its icon");
             return None;
@@ -229,28 +223,15 @@ pub fn symbol(id: &str) -> Option<String> {
     Some(base64::engine::general_purpose::STANDARD.encode(png))
 }
 
-/// Where they put themselves when you install them from their site, not from the Store: (ID, folder, program)
-const INSTALLED_IN: &[(&str, &str, &str)] = &[
-    ("discord.exe", "LOCALAPPDATA", r"Discord\Update.exe"), // it has Discord's icon; the app is in a folder per version
-    ("slack.exe", "LOCALAPPDATA", r"slack\slack.exe"),
-    ("spotify.exe", "APPDATA", r"Spotify\Spotify.exe"),
-];
-/// Apps of the Store that media_rules.rs doesn't know, because we don't follow their player
-const STORE_APPS: &[(&str, &str)] = &[("whatsapp.root.exe", "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App")];
-
-/// Where the icon of an app may be when it hasn't played yet: its program, if it's open; its app of the Store;
-/// the program it says it is to Windows, or where it installs itself. The first one that has an icon wins.
-fn places_of(id: &str) -> Vec<String> {
-    let mut places = Vec::new();
-    if let Some(app) = open(&[id]).into_iter().find_map(app_of) {
-        places.extend(SHELL_NAMES.lock().unwrap().get(&app.id).cloned());
-    }
-    let store = crate::media_rules::store_apps_of(id).chain(STORE_APPS.iter().filter(|(of, _)| *of == id).map(|&(_, app)| app));
-    places.extend(store.map(|app| format!(r"shell:AppsFolder\{app}")));
-    places.extend(crate::win::installed_at(id));
-    let installed = INSTALLED_IN.iter().filter(|(of, ..)| *of == id);
-    places.extend(installed.filter_map(|(_, folder, program)| Some(format!(r"{}\{program}", std::env::var(folder).ok()?))));
-    places
+/// The part of Windows with the apps and their icons wants a thread that talks only to it.
+pub fn with_shell<T: Send + 'static>(ask: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    let answer = std::thread::spawn(move || {
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok().ok()?;
+        let answer = ask();
+        unsafe { CoUninitialize() };
+        Some(answer)
+    });
+    answer.join().ok().flatten()
 }
 
 /// The icon of a program or of an app of the Store, as glyph.rs wants it.

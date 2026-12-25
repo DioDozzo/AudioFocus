@@ -26,6 +26,11 @@ mod films;
 #[cfg(any(windows, test))]
 mod glyph;
 mod grace;
+#[cfg(windows)]
+#[path = "installed_windows.rs"]
+mod installed;
+#[cfg(any(windows, test))]
+mod installed_rules;
 mod ipc;
 mod log_file;
 #[cfg(any(windows, test))]
@@ -112,7 +117,10 @@ pub fn run() {
             }
             native_host::register();
             #[cfg(windows)]
-            login::keep(shared.lock().unwrap().open_at_login);
+            {
+                login::keep(shared.lock().unwrap().open_at_login);
+                installed::start();
+            }
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             #[cfg(target_os = "macos")]
