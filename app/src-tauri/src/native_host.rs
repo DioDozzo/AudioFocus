@@ -3,7 +3,8 @@
 use std::path::{Path, PathBuf};
 
 const HOST_NAME: &str = "audiofocus"; // must match connectNative("audiofocus") in background.js
-const EXTENSION_ID: &str = "audiofocus@tinaz.space"; // must match the id in manifest.json
+// must match the id in manifest.json. Not audiofocus@tinaz.space: Firefox Add-ons never takes back an id once deleted
+const EXTENSION_ID: &str = "extension@audiofocus.tinaz.space";
 
 /// Arc/Chrome/Edge: every store gives the extension an id of its own, and the app takes all of them in every browser,
 /// because you can also install it in Edge and Arc from the Chrome Web Store.
@@ -143,7 +144,7 @@ mod tests {
         assert_eq!(write_manifest(&dir, "allowed_extensions", &[EXTENSION_ID]), Ok(path.clone()));
 
         let written: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(written["allowed_extensions"], serde_json::json!(["audiofocus@tinaz.space"]));
+        assert_eq!(written["allowed_extensions"], serde_json::json!(["extension@audiofocus.tinaz.space"]));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -161,7 +162,7 @@ mod tests {
             let written = std::fs::read_to_string(manifest_path(&data.join(dir))).unwrap();
             let written: serde_json::Value = serde_json::from_str(&written).unwrap();
             if browser == "Firefox" {
-                assert_eq!(written["allowed_extensions"], serde_json::json!(["audiofocus@tinaz.space"]));
+                assert_eq!(written["allowed_extensions"], serde_json::json!(["extension@audiofocus.tinaz.space"]));
                 assert!(written.get("allowed_origins").is_none());
             } else {
                 assert_eq!(written["allowed_origins"], serde_json::json!([
