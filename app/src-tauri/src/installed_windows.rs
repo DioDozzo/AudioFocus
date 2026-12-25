@@ -12,7 +12,7 @@ use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::PropertiesSystem::PROPERTYKEY;
 use windows::Win32::UI::Shell::{
     BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, IShellItem2, KF_FLAG_DEFAULT, SHGetKnownFolderItem,
-    SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_NORMALDISPLAY,
+    SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
 };
 use windows::core::{HSTRING, Interface, PCWSTR, PWSTR};
 
@@ -91,9 +91,11 @@ fn entries() -> windows::core::Result<(Vec<Installed>, BTreeMap<Out, usize>)> {
             }
             let Some(item) = next[0].take() else { break };
             let text = |found: windows::core::Result<PWSTR>| found.ok().and_then(owned);
-            let (Some(name), Some(icon)) = (text(item.GetDisplayName(SIGDN_NORMALDISPLAY)), text(item.GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING))) else {
+            let (Some(name), Some(place)) = (text(item.GetDisplayName(SIGDN_NORMALDISPLAY)), text(item.GetDisplayName(SIGDN_PARENTRELATIVEPARSING))) else {
                 continue;
             };
+            // Without the folder in front Windows doesn't find most of them again
+            let icon = format!(r"shell:AppsFolder\{place}");
             let Ok(item) = item.cast::<IShellItem2>() else { continue };
             let property = |key: &PROPERTYKEY| text(item.GetString(key)).unwrap_or_default();
             let entry = Entry {
@@ -157,5 +159,13 @@ mod tests {
             assert!(app.id.ends_with(".exe") && app.id == app.id.to_lowercase(), "{app:?}");
             assert_eq!(apps.iter().filter(|other| other.id == app.id).count(), 1, "{app:?}");
         }
+    }
+
+    #[test]
+    fn every_app_of_the_start_menu_has_a_symbol() {
+        let (apps, _) = crate::programs::with_shell(super::entries).expect("the thread").expect("the Start menu");
+        assert!(!apps.is_empty());
+        let without: Vec<_> = apps.iter().filter_map(|app| Some((app, crate::programs::symbol_at(app.icon.clone()).err()?))).collect();
+        assert!(without.is_empty(), "{without:#?}");
     }
 }

@@ -210,10 +210,12 @@ pub fn symbol(id: &str) -> Option<String> {
             let app = open(&[id]).into_iter().find_map(app_of)?;
             SHELL_NAMES.lock().unwrap().get(&app.id).cloned()
         });
-        let png = place.and_then(|place| with_shell(move || icon(&place)).flatten()).and_then(|pixels| crate::glyph::png(&pixels));
-        let Some(png) = png else {
-            log!("{id}: no symbol from its icon");
-            return None;
+        let png = match place.ok_or("not in the Start menu, nor open".to_string()).and_then(symbol_at) {
+            Ok(png) => png,
+            Err(why) => {
+                log!("{id}: no symbol: {why}");
+                return None;
+            }
         };
         let _ = file.parent().map(std::fs::create_dir_all);
         let _ = std::fs::write(&file, &png);
@@ -221,6 +223,12 @@ pub fn symbol(id: &str) -> Option<String> {
         Some(png)
     })?;
     Some(base64::engine::general_purpose::STANDARD.encode(png))
+}
+
+/// The symbol of the app that is there, as a PNG, or why there is none.
+pub fn symbol_at(shell_name: String) -> Result<Vec<u8>, String> {
+    let pixels = with_shell(move || icon(&shell_name)).ok_or("no answer from Windows")??;
+    crate::glyph::png(&pixels).ok_or("its icon is empty".into())
 }
 
 /// The part of Windows with the apps and their icons wants a thread that talks only to it.
@@ -235,11 +243,11 @@ pub fn with_shell<T: Send + 'static>(ask: impl FnOnce() -> T + Send + 'static) -
 }
 
 /// The icon of a program or of an app of the Store, as glyph.rs wants it.
-fn icon(shell_name: &str) -> Option<Vec<u8>> {
+fn icon(shell_name: &str) -> Result<Vec<u8>, String> {
     const SIDE: i32 = crate::glyph::SIDE as i32;
     unsafe {
-        let item: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(shell_name), None).ok()?;
-        let bitmap = item.GetImage(SIZE { cx: SIDE, cy: SIDE }, SIIGBF_ICONONLY).ok()?;
+        let item: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(shell_name), None).map_err(|e| format!("not found: {e}"))?;
+        let bitmap = item.GetImage(SIZE { cx: SIDE, cy: SIDE }, SIIGBF_ICONONLY).map_err(|e| format!("no icon: {e}"))?;
         let mut info = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: size_of::<BITMAPINFOHEADER>() as u32,
@@ -259,14 +267,22 @@ fn icon(shell_name: &str) -> Option<Vec<u8>> {
         ReleaseDC(None, screen);
         let _ = DeleteObject(bitmap);
         if asked == 0 || (size.bmWidth, size.bmHeight.abs()) != (SIDE, SIDE) || rows != SIDE {
-            log!("{shell_name}: its icon is {} × {}, {rows} rows", size.bmWidth, size.bmHeight);
-            return None;
+            return Err(format!("its icon is {} × {}, {rows} rows", size.bmWidth, size.bmHeight));
         }
         pixels.chunks_exact_mut(4).for_each(|p| p.swap(0, 2)); // Windows puts the blue first
         // An old icon without transparency has no alpha at all
         if pixels.chunks_exact(4).all(|p| p[3] == 0) {
             pixels.chunks_exact_mut(4).for_each(|p| p[3] = 255);
         }
-        Some(pixels)
+        Ok(pixels)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_program_of_windows_has_a_symbol() {
+        let windows = std::env::var("SystemRoot").unwrap();
+        super::symbol_at(format!(r"{windows}\System32\notepad.exe")).unwrap();
     }
 }
