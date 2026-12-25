@@ -1,4 +1,4 @@
-// Tells Firefox, Arc, Chrome and Edge where the bridge is (the "native messaging host" file).
+// Tells Firefox, Arc, Chrome, Edge, Brave, Vivaldi and Opera where the bridge is (the "native messaging host" file).
 // Written at every start, so it always points at the app running now.
 use std::path::{Path, PathBuf};
 
@@ -14,14 +14,26 @@ const CHROMIUM_EXTENSIONS: &[&str] = &[
     "chrome-extension://jgleneipefeofljhhomadooabhlipmlf/", // Chrome Web Store
 ];
 
-/// The browsers the extension works in: the name of the program, its bundle ID and its folder.
+/// The browsers the extension works in: the name of the program (as bridge.rs finds it), its bundle ID
+/// and its folder.
 #[cfg(target_os = "macos")]
-const BROWSERS: [(&str, &str, &str); 4] = [
+const BROWSERS: [(&str, &str, &str); 7] = [
     ("Firefox", "org.mozilla.firefox", "Mozilla"),
     ("Google Chrome", "com.google.Chrome", "Google/Chrome"),
     ("Microsoft Edge", "com.microsoft.edgemac", "Microsoft Edge"),
     ("Arc", "company.thebrowser.Browser", "Arc/User Data"),
+    ("Brave Browser", "com.brave.Browser", "BraveSoftware/Brave-Browser"),
+    ("Vivaldi", "com.vivaldi.Vivaldi", "Vivaldi"),
+    ("Opera", "com.operasoftware.Opera", "com.operasoftware.Opera"),
 ];
+/// The first ones are in the settings even if you don't have them, with a button to get them. The others only
+/// if you have them: we don't suggest every browser there is
+#[cfg(target_os = "macos")]
+const SUGGESTED: usize = 4;
+
+/// Opera's own help says it looks in Chrome's folder: we write there too, even without Chrome
+#[cfg(target_os = "macos")]
+const OPERA_ALSO: &str = "Google/Chrome";
 
 /// All of them, and if they are on this computer.
 #[cfg(target_os = "macos")]
@@ -30,12 +42,17 @@ pub fn browsers() -> Vec<(&'static str, bool)> {
         fn af_is_installed(bundle_id: *const std::ffi::c_char) -> i32;
     }
     let installed = |id: &str| std::ffi::CString::new(id).is_ok_and(|id| unsafe { af_is_installed(id.as_ptr()) } == 1);
-    BROWSERS.iter().map(|&(name, id, _)| (name, installed(id))).collect()
+    shown(BROWSERS.iter().map(|&(name, id, _)| (name, installed(id))), SUGGESTED)
 }
 
 #[cfg(windows)]
 pub fn browsers() -> Vec<(&'static str, bool)> {
-    BROWSERS.iter().map(|&(name, program, _)| (name, crate::win::is_installed(program))).collect()
+    shown(BROWSERS.iter().map(|&(name, program, _)| (name, crate::win::is_installed(program))), SUGGESTED)
+}
+
+#[cfg(any(target_os = "macos", windows))]
+fn shown(browsers: impl Iterator<Item = (&'static str, bool)>, suggested: usize) -> Vec<(&'static str, bool)> {
+    browsers.enumerate().filter(|&(i, (_, installed))| i < suggested || installed).map(|(_, browser)| browser).collect()
 }
 
 #[cfg(target_os = "macos")]
@@ -44,7 +61,7 @@ pub fn register() {
 }
 
 /// A browser you opened for the first time after AudioFocus started.
-/// On Windows nothing to do: the keys of all three browsers are written at the start.
+/// On Windows nothing to do: the keys of all the browsers are written at the start.
 pub fn register_new() {
     #[cfg(target_os = "macos")]
     register_where(|dir| !manifest_path(dir).exists());
@@ -68,6 +85,9 @@ fn register_in(data: &Path, wanted: impl Fn(&Path) -> bool) {
             let (key, extensions) =
                 if firefox { ("allowed_extensions", &[EXTENSION_ID][..]) } else { ("allowed_origins", CHROMIUM_EXTENSIONS) };
             report(browser, write_manifest(&dir, key, extensions));
+            if browser == "Opera" && wanted(&data.join(OPERA_ALSO)) {
+                report(browser, write_manifest(&data.join(OPERA_ALSO), key, extensions));
+            }
         }
     }
 }
@@ -100,14 +120,22 @@ fn write_manifest(browser_dir: &Path, allowed_key: &str, extensions: &[&str]) ->
     Ok(path)
 }
 
-/// On Windows each browser finds the file through a key of its own in the registry: (browser, program, key).
-/// Chrome and Edge share a file, Firefox has its own, in our folder (%APPDATA%\AudioFocus).
+/// On Windows each browser finds the file through a key in the registry: (browser, program, key).
+/// All but Firefox share a file, Firefox has its own, in our folder (%APPDATA%\AudioFocus).
 #[cfg(windows)]
-const BROWSERS: [(&str, &str, &str); 3] = [
+const BROWSERS: [(&str, &str, &str); 6] = [
     ("Firefox", "firefox.exe", r"Software\Mozilla\NativeMessagingHosts\audiofocus"),
     ("Google Chrome", "chrome.exe", r"Software\Google\Chrome\NativeMessagingHosts\audiofocus"),
     ("Microsoft Edge", "msedge.exe", r"Software\Microsoft\Edge\NativeMessagingHosts\audiofocus"),
+    ("Brave", "brave.exe", r"Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\audiofocus"),
+    ("Vivaldi", "vivaldi.exe", r"Software\Vivaldi\NativeMessagingHosts\audiofocus"),
+    ("Opera", "opera.exe", r"Software\Google\Chrome\NativeMessagingHosts\audiofocus"), // Opera reads Chrome's key
 ];
+#[cfg(windows)]
+const SUGGESTED: usize = 3;
+/// Brave and Vivaldi look here and in Chrome's key, not always in their own (Chromium's launch_context_win.cc)
+#[cfg(windows)]
+const CHROMIUM_KEY: &str = r"Software\Chromium\NativeMessagingHosts\audiofocus";
 
 /// Also for browsers you don't have yet: install one later and it works at once. The uninstaller
 /// removes the keys (windows/hooks.nsh).
@@ -120,6 +148,7 @@ pub fn register() {
         let file = if browser == "Firefox" { &firefox } else { &chromium };
         report(browser, file.clone().and_then(|path| point_key_at(key, &path).map(|()| path)));
     }
+    report("Chromium", chromium.clone().and_then(|path| point_key_at(CHROMIUM_KEY, &path).map(|()| path)));
 }
 
 /// The key's default value is where the file is. Creates the key if it isn't there (e.g. you deleted it).
@@ -173,5 +202,25 @@ mod tests {
             }
         }
         std::fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn opera_finds_the_bridge_also_without_chrome() {
+        let data = std::env::temp_dir().join(format!("audiofocus-opera-{}", std::process::id()));
+        std::fs::create_dir_all(data.join("com.operasoftware.Opera")).unwrap();
+
+        register_in(&data, |_| true);
+
+        assert!(manifest_path(&data.join("com.operasoftware.Opera")).exists());
+        assert!(manifest_path(&data.join("Google/Chrome")).exists(), "Opera's help says it looks in Chrome's folder");
+        assert!(!data.join("BraveSoftware").exists(), "no folder for a browser you never opened");
+        std::fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[test]
+    fn the_settings_suggest_only_the_first_browsers() {
+        let all = [("Firefox", false), ("Google Chrome", true), ("Brave", false), ("Vivaldi", true)].into_iter();
+        assert_eq!(shown(all, 2), [("Firefox", false), ("Google Chrome", true), ("Vivaldi", true)]);
     }
 }

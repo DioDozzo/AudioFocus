@@ -4,5 +4,8 @@
   DeleteRegKey HKCU "Software\Mozilla\NativeMessagingHosts\audiofocus"
   DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\audiofocus"
   DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\audiofocus"
+  DeleteRegKey HKCU "Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\audiofocus"
+  DeleteRegKey HKCU "Software\Vivaldi\NativeMessagingHosts\audiofocus"
+  DeleteRegKey HKCU "Software\Chromium\NativeMessagingHosts\audiofocus"
   RMDir /r "$APPDATA\AudioFocus\NativeMessagingHosts"
 !macroend
