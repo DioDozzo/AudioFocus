@@ -59,10 +59,10 @@ pub fn app_of(pid: u32) -> Option<App> {
         // The web pages of Teams are opened by explorer.exe (seen on 25 Dec), but they say which app they are made for
         if (plays_for_its_opener(&file_name(&path)) || is_of_windows(&path))
             && let Some(app) = command_line(helper).as_deref().and_then(made_for)
-            && let Some(&opened) = open(&[&app]).first()
-            && let Some(of_app) = program_path(opened)
+            // Windows doesn't let us read the ones of another account
+            && let Some(opened) = open(&[&app]).into_iter().find_map(|pid| Some((pid, program_path(pid)?)))
         {
-            (pid, path) = (opened, of_app);
+            (pid, path) = opened;
         }
     }
     let id = file_name(&path);
