@@ -683,7 +683,7 @@ pub struct MixerApp {
 
 #[cfg(target_os = "macos")]
 #[tauri::command]
-pub async fn mixer_apps(hub: State<'_, Hub>) -> Result<Vec<MixerApp>, String> {
+pub async fn mixer_apps(window: tauri::WebviewWindow, hub: State<'_, Hub>) -> Result<Vec<MixerApp>, String> {
     let saved = hub.state.lock().unwrap().volumes.clone();
     // Not on the main thread: see audio_apps
     let playing = tauri::async_runtime::spawn_blocking(apps_playing).await.map_err(|e| e.to_string())?;
@@ -704,7 +704,8 @@ pub async fn mixer_apps(hub: State<'_, Hub>) -> Result<Vec<MixerApp>, String> {
     }
     list.sort_by_key(|a| a.name.to_lowercase());
     use crate::alert_volume::{known_and_look, ID, NAME};
-    list.insert(0, MixerApp { id: ID.into(), name: NAME.into(), volume: known_and_look(), playing: true, error: None });
+    let volume = known_and_look(window.is_visible().unwrap_or(false));
+    list.insert(0, MixerApp { id: ID.into(), name: NAME.into(), volume, playing: true, error: None });
     Ok(list)
 }
 

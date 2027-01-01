@@ -49,7 +49,8 @@ const candidates = new Map<string, Candidate>();
 let showInstalled = false; // the installed apps, under the ones that played
 let error = "";
 const mixer = new Map<string, MixerApp>();
-let windowClosed = document.hidden; // the window is only hidden, and goes on hearing "changed"
+/** The window is only hidden, and goes on hearing "changed". One never opened yet doesn't say that it's hidden. */
+let windowClosed = document.hidden || !document.hasFocus();
 let dragging = false;
 
 /** Build an element: el("div", { class: "row" }, child, "text"). */
@@ -859,7 +860,7 @@ async function refresh() {
 
 // Headphones plugged in, an app starts playing: look again while the window is open
 setInterval(async () => {
-  if (document.hidden || dragging) return;
+  if (windowClosed || document.hidden || dragging) return;
   const [nowDevices, nowMixer, toAdd] = await Promise.all([
     invoke<Device[]>("audio_devices"), invoke<MixerApp[]>("mixer_apps"), invoke<Candidate[]>("audio_apps"),
   ]);

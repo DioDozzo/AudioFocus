@@ -21,12 +21,13 @@ pub fn known() -> f32 {
     KNOWN.lock().unwrap().0 as f32 / 100.0
 }
 
-/// For the window, which asks again and again: what we know, and now and then we ask macOS meanwhile.
-pub fn known_and_look() -> f32 {
+/// For the window, which asks again and again: what we know, and now and then we ask macOS meanwhile. Only while you
+/// see the window: each time starts a program.
+pub fn known_and_look(window_open: bool) -> f32 {
     const EVERY: Duration = Duration::from_secs(5);
     static LAST: Mutex<Option<Instant>> = Mutex::new(None);
     let mut last = LAST.lock().unwrap();
-    if last.is_none_or(|at| at.elapsed() > EVERY) {
+    if window_open && last.is_none_or(|at| at.elapsed() > EVERY) {
         *last = Some(Instant::now());
         std::thread::spawn(look);
     }
