@@ -54,6 +54,7 @@ they ask you once.
 
 **For videos in your browser**, add the AudioFocus extension to Firefox, Chrome, Edge or Arc:
 [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/audiofocus/) ·
+[Chrome Web Store](https://chromewebstore.google.com/detail/audiofocus/jgleneipefeofljhhomadooabhlipmlf) (also for Arc) ·
 [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/audiofocus/ehdolakgddfegbkplblemahkmgdfapkh).
 
 ### Check that your copy for Mac is the original
