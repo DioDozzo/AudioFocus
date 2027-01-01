@@ -1,7 +1,9 @@
 // The programs behind the sounds: which app a process is, and its name as you know it.
+use crate::apps::{made_for, plays_for_its_opener};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{LazyLock, Mutex};
-use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, SIZE};
+use windows::Wdk::System::Threading::{NtQueryInformationProcess, ProcessCommandLineInformation};
+use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, SIZE, UNICODE_STRING};
 use windows::Win32::Graphics::Gdi::{
     BITMAP, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC,
 };
@@ -39,22 +41,28 @@ pub fn seen(id: &str) -> Option<App> {
 /// Where Windows keeps the icon of each app we have seen: a program, or an app of the Store.
 static SHELL_NAMES: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Default::default);
 
-/// Plays the sound of the apps that are web pages inside: the sound belongs to the app that opened it.
-const WEB_VIEW: &str = "msedgewebview2.exe";
-
 /// The app a process belongs to. None if Windows doesn't tell, or if it's AudioFocus.
 pub fn app_of(pid: u32) -> Option<App> {
     let mut pid = pid;
     let mut path = program_path(pid)?;
-    if file_name(&path) == WEB_VIEW {
+    if plays_for_its_opener(&file_name(&path)) {
+        let helper = pid;
         let parents = parents();
         for _ in 0..8 {
             let Some(&parent) = parents.get(&pid) else { break };
             let Some(of_parent) = program_path(parent) else { break };
             (pid, path) = (parent, of_parent);
-            if file_name(&path) != WEB_VIEW {
+            if !plays_for_its_opener(&file_name(&path)) {
                 break;
             }
+        }
+        // The web pages of Teams are opened by explorer.exe (seen on 25 Dec), but they say which app they are made for
+        if (plays_for_its_opener(&file_name(&path)) || is_of_windows(&path))
+            && let Some(app) = command_line(helper).as_deref().and_then(made_for)
+            // Windows doesn't let us read the ones of another account
+            && let Some(opened) = open(&[&app]).into_iter().find_map(|pid| Some((pid, program_path(pid)?)))
+        {
+            (pid, path) = opened;
         }
     }
     let id = file_name(&path);
@@ -72,7 +80,7 @@ pub fn app_of(pid: u32) -> Option<App> {
         .and_then(shown_name)
         .or_else(|| description(&path))
         .unwrap_or_else(|| path.rsplit('\\').next().unwrap_or(&path).trim_end_matches(".exe").to_string());
-    let of_windows = std::env::var("SystemRoot").is_ok_and(|windows| path.to_lowercase().starts_with(&format!(r"{}\", windows.to_lowercase())));
+    let of_windows = is_of_windows(&path);
     SHELL_NAMES.lock().unwrap().insert(id.clone(), store.unwrap_or(path));
     let app = App { id, name, pid: first_process(pid), of_windows };
     SEEN.lock().unwrap().insert(app.id.clone(), app.clone());
@@ -113,6 +121,33 @@ fn program_path(pid: u32) -> Option<String> {
         unsafe { QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(path.as_mut_ptr()), &mut length) }.ok()?;
         Some(String::from_utf16_lossy(&path[..length as usize]))
     })
+}
+
+fn is_of_windows(path: &str) -> bool {
+    std::env::var("SystemRoot").is_ok_and(|windows| path.to_lowercase().starts_with(&format!(r"{}\", windows.to_lowercase())))
+}
+
+/// What a program was opened with.
+fn command_line(pid: u32) -> Option<String> {
+    with_process(pid, |process| {
+        // A UNICODE_STRING, and then the text it points to: at most 64 KB
+        let mut answer = vec![0u64; 9 * 1024];
+        let size = (answer.len() * size_of::<u64>()) as u32;
+        unsafe {
+            NtQueryInformationProcess(process, ProcessCommandLineInformation, answer.as_mut_ptr().cast(), size, &mut 0).ok().ok()?;
+            let text = &*answer.as_ptr().cast::<UNICODE_STRING>();
+            if text.Buffer.is_null() {
+                return None;
+            }
+            Some(String::from_utf16_lossy(std::slice::from_raw_parts(text.Buffer.0, text.Length as usize / 2)))
+        }
+    })
+}
+
+#[test]
+fn reads_what_a_program_was_opened_with() {
+    let read = command_line(std::process::id()).unwrap();
+    assert!(std::env::args().all(|argument| read.contains(&argument)), "{read}");
 }
 
 /// How Windows calls an app of the Store. None for the other programs.
