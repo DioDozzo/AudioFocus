@@ -89,7 +89,7 @@ pub fn run() {
             ui::trackpad_on_slider,
             ui::set_audio_device,
             ui::set_transparency,
-            ui::get_browser,
+            ui::get_extension,
             ui::open_automation_settings,
             ui::start_update,
             ui::open_download_page,

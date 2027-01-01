@@ -461,8 +461,8 @@ pub struct View {
     /// The apps you told macOS not to let AudioFocus control, by their ID: it can't pause them
     refused: Vec<&'static str>,
     browsers: Vec<Browser>,
-    /// Those not connected: if they are on this computer, and the extension they had last time
-    other_browsers: Vec<(&'static str, bool, Option<String>)>,
+    /// Those not connected: if they are on this computer, the extension they had last time, and the store that has it
+    other_browsers: Vec<(&'static str, bool, Option<String>, Option<&'static str>)>,
     first_start: bool,
     version: &'static str,
     /// The newer version, if there is one, and how the update is going
@@ -535,7 +535,13 @@ pub fn get_view(hub: State<Hub>) -> View {
         apps: s.apps.clone(),
         supported_browsers,
         browsers,
-        other_browsers: other_browsers.into_iter().map(|(name, installed)| (name, installed, s.extensions.get(name).cloned())).collect(),
+        other_browsers: other_browsers
+            .into_iter()
+            .map(|(name, installed)| {
+                let store = crate::native_host::store(name).map(|(store, _)| store);
+                (name, installed, s.extensions.get(name).cloned(), store)
+            })
+            .collect(),
         first_start: settings::first_start(),
         version: env!("CARGO_PKG_VERSION"),
         update: crate::update::view(),
@@ -605,17 +611,14 @@ pub async fn app_symbol(id: String) -> Option<String> {
     tauri::async_runtime::spawn_blocking(move || crate::apps::symbol(&id)).await.ok()?
 }
 
-/// The official page to download a browser from, opened in the browser you have.
+/// The page of our extension in the store of a browser, opened in that browser.
+/// If you don't have it, in the one you use.
 #[tauri::command]
-pub fn get_browser(name: String) -> Result<(), String> {
-    let page = match name.as_str() {
-        "Firefox" => "https://www.mozilla.org/firefox/new/",
-        "Google Chrome" => "https://www.google.com/chrome/",
-        "Microsoft Edge" => "https://www.microsoft.com/edge/download",
-        "Arc" => "https://arc.net/download",
-        _ => return Err(format!("unknown browser {name}")),
-    };
-    open_page(page)
+pub async fn get_extension(name: String) -> Result<(), String> {
+    let (_, page) = crate::native_host::store(&name).ok_or_else(|| format!("no extension page for {name}"))?;
+    // Not on the main thread: the browser may take a moment to open
+    let opened = tauri::async_runtime::spawn_blocking(move || crate::native_host::open_in(&name, page));
+    if opened.await.map_err(|e| e.to_string())? { Ok(()) } else { open_page(page) }
 }
 
 /// In the browser you use.

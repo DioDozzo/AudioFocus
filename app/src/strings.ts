@@ -91,8 +91,8 @@ export const en = {
   quit: "Quit",
 
   browsers: "Browser extensions",
-  installBrowser: "Install",
-  installBrowserTitle: (name: string) => `Opens the page where you download ${name}`,
+  getExtension: "Get extension",
+  getExtensionTitle: (store: string) => `Opens the AudioFocus extension on ${store}`,
   browsersHelp: (count: number) =>
     `To pause videos in a browser, AudioFocus needs its extension there. It works with these ${{ 3: "three", 4: "four" }[count] ?? count} browsers.`,
   notConnected: "No extension seen yet. If you have it, open this browser.",

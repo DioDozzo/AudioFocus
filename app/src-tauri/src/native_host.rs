@@ -27,7 +27,7 @@ const BROWSERS: [(&str, &str, &str); 7] = [
     ("Vivaldi", "com.vivaldi.Vivaldi", "Vivaldi"),
     ("Opera", "com.operasoftware.Opera", "com.operasoftware.Opera"),
 ];
-/// The first ones are in the settings even if you don't have them, with a button to get them. The others only
+/// The first ones are in the settings even if you don't have them, with a button to get the extension. The others only
 /// if you have them: we don't suggest every browser there is
 #[cfg(target_os = "macos")]
 const SUGGESTED: usize = 4;
@@ -54,6 +54,37 @@ pub fn browsers() -> Vec<(&'static str, bool)> {
 #[cfg(any(target_os = "macos", windows))]
 fn shown(browsers: impl Iterator<Item = (&'static str, bool)>, suggested: usize) -> Vec<(&'static str, bool)> {
     browsers.enumerate().filter(|&(i, (_, installed))| i < suggested || installed).map(|(_, browser)| browser).collect()
+}
+
+/// The store where a browser gets our extension: its name and our page there. None for the browsers we have no
+/// page for.
+pub fn store(browser: &str) -> Option<(&'static str, &'static str)> {
+    Some(match browser {
+        "Firefox" => ("Firefox Add-ons", "https://addons.mozilla.org/firefox/addon/audiofocus/"),
+        "Microsoft Edge" => (
+            "Microsoft Edge Add-ons",
+            "https://microsoftedge.microsoft.com/addons/detail/audiofocus/ehdolakgddfegbkplblemahkmgdfapkh",
+        ),
+        "Google Chrome" | "Arc" => (
+            "the Chrome Web Store",
+            "https://chromewebstore.google.com/detail/audiofocus/jgleneipefeofljhhomadooabhlipmlf",
+        ),
+        _ => return None,
+    })
+}
+
+/// Opens a page in this browser, also if you use another one: an extension is installed only from its own.
+/// False if you don't have it or it didn't open. Can take a moment.
+pub fn open_in(browser: &str, page: &str) -> bool {
+    let Some((name, program, _)) = BROWSERS.iter().find(|(name, _, _)| *name == browser) else { return false };
+    // Windows shows an error of its own for a program that isn't there
+    if !browsers().contains(&(*name, true)) {
+        return false;
+    }
+    #[cfg(windows)]
+    return crate::win::open_with(program, page);
+    #[cfg(not(windows))]
+    std::process::Command::new("open").args(["-b", program, page]).status().is_ok_and(|status| status.success())
 }
 
 #[cfg(target_os = "macos")]
@@ -223,6 +254,40 @@ mod tests {
         assert!(manifest_path(&data.join("Google/Chrome")).exists(), "Opera's help says it looks in Chrome's folder");
         assert!(!data.join("BraveSoftware").exists(), "no folder for a browser you never opened");
         std::fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[test]
+    fn every_button_opens_the_store_of_its_browser() {
+        let site = |browser: &str| match browser {
+            "Firefox" => Some("https://addons.mozilla.org/"),
+            "Microsoft Edge" => Some("https://microsoftedge.microsoft.com/"),
+            "Google Chrome" | "Arc" => Some("https://chromewebstore.google.com/"),
+            _ => None, // no store of its own: no button
+        };
+        for (browser, _, _) in BROWSERS {
+            assert_eq!(store(browser).is_some(), site(browser).is_some(), "{browser}");
+            if let (Some((_, page)), Some(site)) = (store(browser), site(browser)) {
+                assert!(page.starts_with(site), "{browser}: {page}");
+            }
+        }
+        // The browsers in the settings also when you don't have them: all with a button
+        assert!(BROWSERS[..SUGGESTED].iter().all(|(browser, _, _)| store(browser).is_some()));
+    }
+
+    #[test]
+    fn the_extension_of_a_store_page_is_one_the_app_accepts() {
+        for browser in ["Google Chrome", "Microsoft Edge", "Arc"] {
+            let (_, page) = store(browser).unwrap();
+            let id = page.rsplit('/').next().unwrap();
+            assert!(CHROMIUM_EXTENSIONS.contains(&format!("chrome-extension://{id}/").as_str()), "{browser}: {id}");
+        }
+    }
+
+    #[test]
+    fn a_browser_without_a_store_opens_nothing() {
+        for name in ["Brave", "Netscape", ""] {
+            assert!(tauri::async_runtime::block_on(crate::ui::get_extension(name.into())).is_err(), "{name:?}");
+        }
     }
 
     #[test]

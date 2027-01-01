@@ -22,7 +22,7 @@ interface View {
   supported_browsers: string[];
   refused: string[];
   browsers: Browser[];
-  other_browsers: [name: string, installed: boolean, version: string | null][];
+  other_browsers: [name: string, installed: boolean, version: string | null, store: string | null][];
   first_start: boolean;
   version: string;
   update: Update | null;
@@ -655,13 +655,13 @@ function browsers() {
     if (!src) return symbol({ id: "sf:puzzlepiece.extension.fill" });
     return el("span", { class: installed ? "symbol" : "symbol missing", ariaHidden: "true" }, el("img", { src, alt: "" }));
   };
-  const install = (name: string) =>
-    el("button", { class: "glass", title: t.installBrowserTitle(name), onclick: () => act("get_browser", { name }) }, t.installBrowser);
+  const getExtension = (name: string, store: string) =>
+    el("button", { class: "glass", title: t.getExtensionTitle(store), onclick: () => act("get_extension", { name }) }, t.getExtension);
   const rows = [
     ...view.browsers.map((b) => row(b.name, t.extensionConnected(b.version), null, false, logo(b.name))),
-    ...view.other_browsers.map(([name, installed, version]) =>
+    ...view.other_browsers.map(([name, installed, version, store]) =>
       row(name, !installed ? t.notInstalled : version === null ? t.notConnected : t.extensionClosed(version),
-        installed ? null : install(name), false, logo(name, installed))),
+        store && (!installed || version === null) ? getExtension(name, store) : null, false, logo(name, installed))),
   ];
   return [el("h2", { id: "browsers" }, t.browsers), el("p", { class: "about" }, t.browsersHelp(view.supported_browsers.length)), el("div", { class: "card" }, ...rows)];
 }
