@@ -121,6 +121,15 @@ enum Change {
     Listen(String, bool),
 }
 
+impl Change {
+    fn apply(self) {
+        match self {
+            Change::Volume(app, volume) => change(&app, Kind::Volume, volume),
+            Change::Listen(app, on) => change(&app, Kind::Listen, if on { 1.0 } else { -1.0 }),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Kind {
     Volume,
@@ -148,10 +157,16 @@ fn mixer() -> &'static Sender<Change> {
         std::thread::spawn(move || {
             let mut output = crate::devices::default_output();
             loop {
+                // With no app to lower or to listen to there is nothing to look after
+                if TAPS.lock().unwrap().is_empty() && FAILED.lock().unwrap().is_empty() {
+                    let Ok(next) = rx.recv() else { return };
+                    output = crate::devices::default_output(); // it may have changed meanwhile
+                    next.apply();
+                    continue;
+                }
                 let waiting = TAPS.lock().unwrap().iter().any(|((_, kind), t)| *kind == Kind::Volume && !t.in_charge);
                 match rx.recv_timeout(Duration::from_millis(if waiting { 50 } else { 1000 })) {
-                    Ok(Change::Volume(app, volume)) => change(&app, Kind::Volume, volume),
-                    Ok(Change::Listen(app, on)) => change(&app, Kind::Listen, if on { 1.0 } else { -1.0 }),
+                    Ok(next) => next.apply(),
                     Err(RecvTimeoutError::Timeout) => {
                         // A tap plays on one device: new headphones → set every tap up again
                         let now = crate::devices::default_output();

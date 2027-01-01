@@ -46,7 +46,9 @@ const candidates = new Map<string, Candidate>();
 let showInstalled = false; // the installed apps, under the ones that played
 let error = "";
 const mixer = new Map<string, MixerApp>();
-let windowClosed = document.hidden; // the window is only hidden, and goes on hearing "changed"
+/** The window is only hidden, and goes on hearing "changed". AudioFocus says when it shows it: `document.hidden` is false
+ *  also for a window never opened yet, and one on screen may not have the focus. */
+let windowClosed = true;
 let dragging = false;
 
 /** Build an element: el("div", { class: "row" }, child, "text"). */
@@ -879,7 +881,7 @@ async function refresh() {
 
 // Headphones plugged in, an app starts playing: look again while the window is open
 setInterval(async () => {
-  if (document.hidden || dragging) return;
+  if (windowClosed || document.hidden || dragging) return;
   const [nowDevices, nowMixer, toAdd] = await Promise.all([
     invoke<Device[]>("audio_devices"), invoke<MixerApp[]>("mixer_apps"), invoke<Candidate[]>("audio_apps"),
   ]);
@@ -904,9 +906,13 @@ listen("closed", () => {
   showInstalled = false;
   draw();
 });
-window.addEventListener("focus", () => {
-  if (windowClosed) mixer.clear();
+function opened() {
+  if (!windowClosed) return;
+  mixer.clear();
   windowClosed = false;
-  refresh(); // "Open at login" can change in System Settings
-});
+  refresh();
+}
+// It may have been shown before this page was listening
+listen("opened", opened).then(async () => { if (await invoke<boolean>("window_open")) opened(); });
+window.addEventListener("focus", refresh); // "Open at login" can change in System Settings
 refresh();

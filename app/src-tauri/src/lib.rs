@@ -85,6 +85,7 @@ pub fn run() {
             ui::remove_app,
             ui::audio_devices,
             ui::mixer_apps,
+            ui::window_open,
             ui::set_app_volume,
             ui::trackpad_on_slider,
             ui::set_audio_device,
