@@ -1,6 +1,7 @@
 // What the media players of Windows mean, apart from asking them (media_windows.rs), so that it's tested on
 // the Mac too.
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
@@ -28,12 +29,22 @@ pub struct Seen {
 
 /// The apps we follow: how Windows calls their player, and the name of their program, which is their ID
 /// everywhere in AudioFocus. The browsers are players too, but the extension follows them, tab by tab.
-const APPS: &[(&str, &str)] = &[
+pub const APPS: &[(&str, &str)] = &[
     // From the Store or not: their players have the name of the program (measured in guide 06)
     ("Spotify.exe", "spotify.exe"),
     ("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "spotify.exe"),
     ("AppleMusic.exe", "applemusic.exe"),
     ("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", "applemusic.exe"),
+    // From their site, then from the Store (measured in guide 42). Some versions have the name of the program
+    ("Amazon Music.exe", "amazon music.exe"),
+    ("Amazon.Music", "amazon music.exe"),
+    ("AmazonMobileLLC.AmazonMusic_kc6t79cpj4tp0!AmazonMobileLLC.AmazonMusic", "amazon music.exe"),
+    ("com.deezer.deezer-desktop", "deezer.exe"),
+    ("Deezer.exe", "deezer.exe"),
+    ("Deezer.62021768415AF_q7m17pa7q8kj0!Deezer.Music", "deezer.exe"),
+    ("com.squirrel.TIDAL.TIDAL", "tidal.exe"),
+    ("TIDAL.exe", "tidal.exe"),
+    ("WiMPMusic.27241E05630EA_kn85bz84x7te4!TIDAL", "tidal.exe"),
     // Media Player and Movies & TV: Windows still calls them by their old names
     ("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", "microsoft.media.player.exe"),
     ("Microsoft.ZuneVideo_8wekyb3d8bbwe!Microsoft.ZuneVideo", "video.ui.exe"),
@@ -62,6 +73,40 @@ impl Unknown {
     pub fn is_new(&mut self, player: &str) -> bool {
         app_of(player).is_none() && self.0.insert(player.to_lowercase())
     }
+}
+
+/// How long a player that just appeared has to prove that it plays.
+const OPENS_WITHIN: Duration = Duration::from_secs(1);
+
+/// Since when the player of each app is there. None: it was there before we looked, so it isn't opening.
+pub struct Opened(BTreeMap<&'static str, Option<Instant>>);
+
+impl Opened {
+    pub const fn new() -> Self {
+        Self(BTreeMap::new())
+    }
+
+    /// The players that are there now. `first`: we have just started to look.
+    pub fn now(&mut self, apps: &[&'static str], first: bool, at: Instant) {
+        self.0.retain(|app, _| apps.contains(app));
+        for &app in apps {
+            self.0.entry(app).or_insert((!first).then_some(at));
+        }
+    }
+
+    pub fn is_opening(&self, app: &str, at: Instant) -> bool {
+        self.0.get(app).copied().flatten().is_some_and(|since| at.saturating_duration_since(since) < OPENS_WITHIN)
+    }
+
+    pub fn any_opening(&self, at: Instant) -> bool {
+        self.0.keys().any(|app| self.is_opening(app, at))
+    }
+}
+
+/// While it opens, an app may say that it plays when it doesn't: TIDAL does, for 0.4 s (measured in guide 42). We
+/// believe it once it sends sound.
+pub fn believed(says: Status, opening: bool, sends_sound: bool) -> Status {
+    if says == Status::Playing && opening && !sends_sound { Status::Changing } else { says }
 }
 
 /// The apps that play, and what.
@@ -122,6 +167,27 @@ mod tests {
     }
 
     #[test]
+    fn a_music_app_is_the_same_from_its_site_and_from_the_store() {
+        for (player, app) in [
+            ("Amazon Music.exe", "amazon music.exe"),
+            ("Amazon.Music", "amazon music.exe"),
+            ("AmazonMobileLLC.AmazonMusic_kc6t79cpj4tp0!AmazonMobileLLC.AmazonMusic", "amazon music.exe"),
+            ("com.deezer.deezer-desktop", "deezer.exe"),
+            ("Deezer.exe", "deezer.exe"),
+            ("Deezer.62021768415AF_q7m17pa7q8kj0!deezer.music", "deezer.exe"),
+            ("com.squirrel.TIDAL.TIDAL", "tidal.exe"),
+            ("TIDAL.exe", "tidal.exe"),
+            ("WiMPMusic.27241E05630EA_kn85bz84x7te4!TIDAL", "tidal.exe"),
+        ] {
+            assert_eq!(app_of(player), Some(app), "{player}");
+        }
+        // Nor the apps next to them that only show what plays
+        for other in ["Amazify.AmazonMusic", "tidal-hifi", "com.deezer.other"] {
+            assert_eq!(app_of(other), None, "{other}");
+        }
+    }
+
+    #[test]
     fn the_sound_of_another_program_of_the_app_is_the_app() {
         let app = "AppleInc.AppleMusicWin_nzyj5cx40ttqa!App";
         for program in ["AppleInc.AppleMusicWin_nzyj5cx40ttqa!LibraryServer", app] {
@@ -146,6 +212,28 @@ mod tests {
         assert!(changes(&plays, &between).is_empty());
         // And an app that opens doesn't play yet
         assert!(playing(&Now::new(), &[seen(SPOTIFY, Status::Changing, Kind::Other)]).is_empty());
+    }
+
+    #[test]
+    fn an_app_that_opens_plays_only_when_you_hear_it() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut opened = Opened::new();
+        opened.now(&[SPOTIFY], true, at(0));
+        assert!(!opened.is_opening(SPOTIFY, at(0)), "it was open before AudioFocus");
+        opened.now(&[SPOTIFY, "tidal.exe"], false, at(5_000));
+        assert!(opened.is_opening("tidal.exe", at(5_400)) && !opened.is_opening(SPOTIFY, at(5_400)));
+        // Another app opens or closes: nothing changes for this one
+        opened.now(&["tidal.exe"], false, at(5_900));
+        assert!(opened.any_opening(at(5_950)) && !opened.any_opening(at(6_000)));
+        opened.now(&[], false, at(9_000));
+        opened.now(&["tidal.exe"], false, at(10_000));
+        assert!(opened.is_opening("tidal.exe", at(10_100)), "opened again");
+
+        assert_eq!(believed(PLAYS, true, false), Status::Changing);
+        assert_eq!(believed(PLAYS, true, true), PLAYS);
+        assert_eq!(believed(PLAYS, false, false), PLAYS, "muted, or between two sounds");
+        assert_eq!(believed(Status::Silent, true, true), Status::Silent);
     }
 
     #[test]
