@@ -9,15 +9,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
-impl Player {
-    fn process(self) -> &'static str {
-        match self {
-            Player::Spotify => "Spotify",
-            Player::AppleMusic => "Music",
-        }
-    }
-}
-
 /// True while a fade is running. A second one would take the half-raised volume for the full one.
 static FADING: AtomicBool = AtomicBool::new(false);
 
@@ -114,11 +105,12 @@ pub fn resume(player: Player) {
 
 /// Quick check without osascript, so an app that is closed (or not installed) costs nothing.
 pub fn is_running(player: Player) -> bool {
-    Command::new("pgrep")
-        .args(["-x", player.process()])
-        .stdout(Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success())
+    crate::sound_sources::app_pid(player.bundle_id()).is_some()
+}
+
+/// What the ears saw last: it starts no program.
+pub fn sends_sound(player: Player) -> Option<bool> {
+    Some(crate::sound_sources::sends_sound(player.bundle_id()))
 }
 
 pub fn is_playing(player: Player) -> bool {

@@ -26,6 +26,11 @@ pub fn is_playing(player: Player) -> bool {
     media::plays(player.bundle_id()).is_some()
 }
 
+/// Asking here starts no program: there is no need to know it first.
+pub fn sends_sound(_: Player) -> Option<bool> {
+    None
+}
+
 /// Windows tells what each app starts and stops.
 pub fn listen() {
     media::listen(|change| {

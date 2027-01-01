@@ -105,9 +105,18 @@ pub fn listen() {
     platform::listen();
 }
 
-/// How often we ask an app that never announced anything, and one that does (only to be safe).
+/// How often we look at an app that never announced anything, and at one that does (only to be safe). Looking isn't
+/// asking: see `worth_asking`.
 const ASK_EVERY: Duration = Duration::from_secs(1);
 const CHECK_EVERY: Duration = Duration::from_secs(10);
+
+/// Asking on a Mac starts a program (osascript) and wakes up the music app: every second, for an app that stays
+/// paused for days, it drains the battery. So we ask only if what we know doesn't match the sound it sends, or if it
+/// plays and never announced anything: then only the answer tells at once that you paused it. `sends_sound`: None if
+/// asking costs nothing.
+fn worth_asking(plays: bool, announces: bool, sends_sound: Option<bool>) -> bool {
+    sends_sound.is_none_or(|sends| sends != plays || (plays && !announces))
+}
 
 /// A stop followed so soon by a start isn't one, e.g. between two songs.
 const BETWEEN_SONGS: Duration = Duration::from_millis(500);
@@ -158,9 +167,13 @@ impl Watcher {
 
     /// Waits until the app may have started or stopped: is it playing, and since when we know it.
     pub fn next(&self) -> (bool, Instant) {
-        let every = if announces(self.player) { CHECK_EVERY } else { ASK_EVERY };
-        let Ok(mut playing) = self.announcements.recv_timeout(every) else {
-            return self.player.ask_now();
+        let announces = announces(self.player);
+        let Ok(mut playing) = self.announcements.recv_timeout(if announces { CHECK_EVERY } else { ASK_EVERY }) else {
+            let known = KNOWN.lock().unwrap().get(&self.player).map(|known| (known.playing, known.at));
+            return match known {
+                Some((playing, at)) if !worth_asking(playing, announces, platform::sends_sound(self.player)) => (playing, at),
+                _ => self.player.ask_now(),
+            };
         };
         let mut at = Instant::now();
         while !playing && let Ok(next) = self.announcements.recv_timeout(BETWEEN_SONGS) {
@@ -176,6 +189,18 @@ impl Watcher {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_music_app_is_asked_only_when_its_sound_does_not_match() {
+        for announces in [false, true] {
+            assert!(!worth_asking(false, announces, Some(false)), "paused for days");
+            assert!(worth_asking(false, announces, Some(true)), "it started and didn't say it");
+            assert!(worth_asking(true, announces, Some(false)), "it stopped or was closed, and didn't say it");
+            assert!(worth_asking(false, announces, None) && worth_asking(true, announces, None), "asking costs nothing");
+        }
+        assert!(worth_asking(true, false, Some(true)), "a pause would be seen only when its sound ends, 2 s later");
+        assert!(!worth_asking(true, true, Some(true)), "it says it when it pauses");
+    }
 
     // One test: what we know about the apps is shared by the whole program
     #[test]
