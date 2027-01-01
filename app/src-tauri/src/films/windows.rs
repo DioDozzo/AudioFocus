@@ -11,9 +11,9 @@ pub fn play(film: &Film) {
     media::play(film.id);
 }
 
-/// A song in Media Player isn't a film.
+/// A song in Media Player isn't a film. None without a player: then only its sound tells.
 pub fn is_playing(film: &Film) -> Option<bool> {
-    Some(media::plays(film.id) == Some(Kind::Video))
+    media::is_open(film.id).then(|| media::plays(film.id) == Some(Kind::Video))
 }
 
 /// A closed app has no player: we never open it again.

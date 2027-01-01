@@ -53,6 +53,8 @@ pub const FILMS: &[Film] = &[
 pub const FILMS: &[Film] = &[
     Film { id: "microsoft.media.player.exe", name: "Media Player", how: How::Player },
     Film { id: "video.ui.exe", name: "Movies & TV", how: How::Player },
+    // VLC and MPC-HC aren't here: as they come, Windows has no player for them (guide 42)
+    Film { id: "potplayermini64.exe", name: "PotPlayer", how: How::Player },
 ];
 
 pub fn find(id: &str) -> Option<&'static Film> {

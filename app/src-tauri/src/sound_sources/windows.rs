@@ -1,6 +1,6 @@
 // The listed apps whose sound pauses the rest. The volume mixer of Windows tells which programs send sound
 // or use the microphone (measured in guide 03).
-use super::{Ask, Heard, Known, OpenGame, Program, Sent, Stretch, Unheard, changes, film_sounds, films_now, heard_now, log_unheard};
+use super::{Ask, Heard, Known, OpenGame, Program, Sent, Stretch, Unheard, changes, film_sounds, films_apart, films_now, heard_now, log_unheard, start_again};
 use crate::apps::{game, same_app};
 use crate::audio_sessions::{self, NO_SOUND};
 use crate::media;
@@ -88,10 +88,13 @@ pub fn start(tx: Sender<Heard>) {
         let mut unheard = Unheard::new();
         let mut unheard_before = HashMap::new();
         let mut sent = Sent::new();
+        let mut with_player = BTreeSet::new();
         loop {
             let programs = ears.programs();
-            let (films, sources): (Vec<_>, Vec<_>) =
-                SOURCES.read().unwrap().iter().cloned().partition(|(app, _)| crate::films::find(app).is_some());
+            let sources = SOURCES.read().unwrap().clone();
+            let (films, sources) = films_apart(sources, &|app| crate::films::find(app).is_some(), &media::is_open);
+            let open = ears.sessions.iter().map(|session| (session.app.pid, session.app.id.as_str()));
+            start_again(&mut with_player, &films, open, &mut ears.heard, Instant::now());
             let mute_counts = MUTE_COUNTS.load(Ordering::SeqCst);
             let ask = Ask {
                 silence: &|app| Some(if mute_counts { crate::volume::silence(app) } else { 0.0 }),

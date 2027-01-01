@@ -58,6 +58,9 @@ use BUILT_IN_WINDOWS as BUILT_IN;
 const BUILT_IN_WINDOWS: &[(&str, &str, Role)] = &[
     ("spotify.exe", "Spotify", Role::Music),
     ("applemusic.exe", "Apple Music", Role::Music),
+    ("amazon music.exe", "Amazon Music", Role::Music),
+    ("deezer.exe", "Deezer", Role::Music),
+    ("tidal.exe", "TIDAL", Role::Music),
     ("whatsapp.root.exe", "WhatsApp", Role::Call),
     ("discord.exe", "Discord", Role::Call),
     ("slack.exe", "Slack", Role::Call),
@@ -72,6 +75,7 @@ const BUILT_IN_WINDOWS: &[(&str, &str, Role)] = &[
     ("microsoft.media.player.exe", "Media Player", Role::Call),
     ("wmplayer.exe", "Windows Media Player", Role::Call), // the old one, still in Windows 11
     ("video.ui.exe", "Movies & TV", Role::Call),
+    ("potplayermini64.exe", "PotPlayer", Role::Call),
 ];
 
 /// A game: added to the list, all its sounds count, whatever it plays at that moment (a film, a voice
@@ -204,11 +208,11 @@ fn same_game(app: &str, process: &str, programs: impl Fn(&Game) -> &'static [&'s
     GAMES.iter().any(|game| [app, process].iter().all(|id| programs(game).contains(id)))
 }
 
-/// On Windows, programs that play for the app that opened them: the web pages inside an app, and the meetings of
-/// Zoom.
+/// On Windows, programs that play for the app that opened them: the web pages inside an app, the meetings of Zoom,
+/// and the songs of TIDAL.
 #[cfg(any(windows, test))]
 pub fn plays_for_its_opener(program: &str) -> bool {
-    ["msedgewebview2.exe", "cpthost.exe"].contains(&program)
+    ["msedgewebview2.exe", "cpthost.exe", "tidalplayer.exe"].contains(&program)
 }
 
 /// The app that web pages inside an app are made for, from the command line of msedgewebview2.exe. In small letters.
@@ -539,6 +543,45 @@ mod tests {
     }
 
     #[test]
+    fn the_music_apps_of_windows_are_in_the_list_and_have_a_player() {
+        for (id, name) in [
+            ("spotify.exe", "Spotify"),
+            ("applemusic.exe", "Apple Music"),
+            ("amazon music.exe", "Amazon Music"),
+            ("deezer.exe", "Deezer"),
+            ("tidal.exe", "TIDAL"),
+        ] {
+            assert!(BUILT_IN_WINDOWS.contains(&(id, name, Role::Music)), "{name}");
+        }
+        for (id, name, _) in BUILT_IN_WINDOWS.iter().filter(|(_, _, role)| *role == Role::Music) {
+            assert!(crate::media_rules::APPS.iter().any(|(_, app)| app == id), "AudioFocus doesn't know how Windows calls the player of {name}");
+            #[cfg(windows)]
+            assert!(crate::music::PLAYERS.iter().any(|player| player.bundle_id() == *id), "nothing pauses {name}");
+        }
+    }
+
+    #[test]
+    fn the_video_apps_of_windows_are_in_the_list() {
+        for (id, name) in [
+            ("microsoft.media.player.exe", "Media Player"),
+            ("video.ui.exe", "Movies & TV"),
+            ("potplayermini64.exe", "PotPlayer"),
+        ] {
+            assert!(BUILT_IN_WINDOWS.contains(&(id, name, Role::Call)), "{name}");
+            assert!(crate::media_rules::APPS.iter().any(|(_, app)| *app == id), "{name}");
+            #[cfg(windows)]
+            assert!(crate::films::find(id).is_some(), "nothing pauses {name}");
+        }
+        for silent in ["vlc.exe", "mpc-hc64.exe", "mpc-hc.exe"] {
+            assert!(!BUILT_IN_WINDOWS.iter().any(|(id, _, _)| *id == silent), "{silent} can't be paused");
+        }
+        #[cfg(windows)]
+        for film in crate::films::FILMS {
+            assert!(built_in(film.id).is_some_and(|(name, _)| name == film.name), "{}", film.name);
+        }
+    }
+
+    #[test]
     fn the_names_of_the_windows_apps_can_be_found_and_are_only_theirs() {
         for (id, name, _) in BUILT_IN_WINDOWS {
             assert!(id.ends_with(".exe") && *id == id.to_lowercase(), "{id}");
@@ -551,7 +594,7 @@ mod tests {
 
     #[test]
     fn the_sound_of_a_helper_belongs_to_the_app_that_opened_it() {
-        for helper in ["msedgewebview2.exe", "cpthost.exe"] {
+        for helper in ["msedgewebview2.exe", "cpthost.exe", "tidalplayer.exe"] {
             assert!(plays_for_its_opener(helper), "{helper}");
         }
         assert!(!plays_for_its_opener("ms-teams.exe") && !plays_for_its_opener("explorer.exe"));
@@ -571,12 +614,14 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn a_call_app_you_added_that_is_built_in_now_is_there_once() {
-        let added = [AddedApp { id: "zoom.exe".into(), name: "Zoom Meetings".into(), role: Role::Sound }];
-        let apps = all(&["zoom.exe".into()], &added, &[]);
-        let zoom: Vec<_> = apps.iter().filter(|a| a.id == "zoom.exe").collect();
-        assert!(zoom.len() == 1 && zoom[0].name == "Zoom" && zoom[0].role == Role::Call);
-        assert!(!zoom[0].added && !zoom[0].enabled, "switched off, as you left it");
+    fn an_app_you_added_that_is_built_in_now_is_there_once() {
+        for (id, name, role) in [("zoom.exe", "Zoom", Role::Call), ("deezer.exe", "Deezer", Role::Music)] {
+            let added = [AddedApp { id: id.into(), name: "As you added it".into(), role: Role::Sound }];
+            let apps = all(&[id.into()], &added, &[]);
+            let found: Vec<_> = apps.iter().filter(|a| a.id == id).collect();
+            assert!(found.len() == 1 && found[0].name == name && found[0].role == role, "{id}");
+            assert!(!found[0].added && !found[0].enabled, "switched off, as you left it");
+        }
     }
 
     /// Reads the apps using the audio now: run with `cargo test -- --ignored --nocapture`

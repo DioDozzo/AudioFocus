@@ -2,7 +2,7 @@
 // command one app without touching the others. They answer in a few ms, also minimized or behind other windows,
 // and never come to the front; Spotify takes 0.3 s to pause, because it fades out (measured in guide 06).
 pub use crate::media_rules::Kind;
-use crate::media_rules::{Change, Now, Seen, Status, Unknown, app_of, changes, playing};
+use crate::media_rules::{self, Change, Now, Opened, Seen, Status, Unknown, app_of, changes, playing};
 use crate::state::Told;
 use std::sync::Mutex;
 use std::sync::mpsc::{Sender, channel};
@@ -19,6 +19,7 @@ use windows::core::{Result, RuntimeType};
 /// The players of our apps, as of the last look.
 static PLAYERS: Mutex<Vec<(&'static str, Player)>> = Mutex::new(Vec::new());
 static NOW: Mutex<Now> = Mutex::new(Now::new());
+static OPENED: Mutex<Opened> = Mutex::new(Opened::new());
 
 /// An app that doesn't answer isn't waited for longer than this.
 const ANSWER_WITHIN: Duration = Duration::from_secs(5);
@@ -28,6 +29,8 @@ const DONE_WITHIN: Duration = Duration::from_secs(2);
 /// Windows tells every change at once: we look again by ourselves only to be safe.
 const LOOK_EVERY: Duration = Duration::from_secs(5);
 const TRY_AGAIN_AFTER: Duration = Duration::from_secs(30);
+/// While an app opens we wait for its sound, which doesn't wake us.
+const LOOK_WHILE_OPENING: Duration = Duration::from_millis(100);
 
 /// Follows our apps from now on. `changed` runs on a thread of its own: what already plays comes first.
 pub fn listen(changed: impl Fn(Change) + Send + 'static) {
@@ -68,6 +71,7 @@ fn follow(changed: &impl Fn(Change)) -> Result<()> {
     let mut followed: Vec<(Player, EventRegistrationToken)> = Vec::new();
     let mut unknown = Unknown::default();
     let mut players_changed = true;
+    let mut first = true;
     loop {
         if players_changed {
             for (player, token) in followed.drain(..) {
@@ -75,13 +79,17 @@ fn follow(changed: &impl Fn(Change)) -> Result<()> {
             }
             let players = our_players(&manager, &mut unknown)?;
             followed = players.iter().filter_map(|(_, player)| Some((player.clone(), wake_on_change(player, &tx).ok()?))).collect();
+            let apps: Vec<_> = players.iter().map(|(app, _)| *app).collect();
+            OPENED.lock().unwrap().now(&apps, first, Instant::now());
             *PLAYERS.lock().unwrap() = players;
+            first = false;
         }
         look(changed);
-        players_changed = match woken.recv_timeout(LOOK_EVERY) {
+        let opening = OPENED.lock().unwrap().any_opening(Instant::now());
+        players_changed = match woken.recv_timeout(if opening { LOOK_WHILE_OPENING } else { LOOK_EVERY }) {
             // Many come together: one look is enough for all
             Ok(first) => std::iter::once(first).chain(woken.try_iter()).any(|why| matches!(why, Woken::Players)),
-            Err(_) => true,
+            Err(_) => !opening,
         };
     }
 }
@@ -108,7 +116,9 @@ fn our_players(manager: &Manager, unknown: &mut Unknown) -> Result<Vec<(&'static
 }
 
 fn look(changed: &impl Fn(Change)) {
-    let seen: Vec<Seen> = PLAYERS.lock().unwrap().iter().map(|(app, player)| seen(app, player)).collect();
+    // Not kept locked while the apps answer: the ears ask ten times a second which players are open
+    let players = PLAYERS.lock().unwrap().clone();
+    let seen: Vec<Seen> = players.iter().map(|(app, player)| seen(app, player)).collect();
     let new = {
         let mut now = NOW.lock().unwrap();
         let next = playing(&now, &seen);
@@ -129,8 +139,10 @@ fn seen(app: &'static str, player: &Player) -> Seen {
         Some(PlaybackStatus::Changing | PlaybackStatus::Opened) => Status::Changing,
         _ => Status::Silent,
     };
+    let opening = status == Status::Playing && OPENED.lock().unwrap().is_opening(app, Instant::now());
+    let status = media_rules::believed(status, opening, opening && crate::sound_sources::app_pid(app).is_some());
     let kind = info.and_then(|info| info.PlaybackType()?.Value());
-    Seen { app, status, kind: if kind == Ok(MediaPlaybackType::Video) { Kind::Video } else { Kind::Other } }
+    Seen { app, status, kind: media_rules::kind(app, kind == Ok(MediaPlaybackType::Video)) }
 }
 
 /// What this app plays, as of the last look: Windows tells every change at once.

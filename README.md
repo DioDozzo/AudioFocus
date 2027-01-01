@@ -24,10 +24,10 @@ starts, and resumes it afterwards.
 | | |
 |---|---|
 | Computers | Mac with an Apple chip (M1 or later), Windows 10 and 11 |
-| Music | Spotify, Apple Music |
+| Music | Spotify, Apple Music, and on Windows also Amazon Music, Deezer and TIDAL |
 | Videos in the browser | Firefox, Chrome, Edge and Arc, with the AudioFocus extension |
 | Calls and voice messages | WhatsApp, Discord |
-| Films | QuickTime and TV on a Mac, Movies & TV and Media Player on Windows |
+| Films | QuickTime and TV on a Mac, Movies & TV, Media Player and PotPlayer on Windows |
 | Games and other apps | you add them in the settings |
 
 Macs with an Intel processor and Safari aren't supported.

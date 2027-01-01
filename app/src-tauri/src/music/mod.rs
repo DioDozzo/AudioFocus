@@ -15,6 +15,12 @@ mod platform;
 pub enum Player {
     Spotify,
     AppleMusic,
+    #[cfg(windows)]
+    AmazonMusic,
+    #[cfg(windows)]
+    Deezer,
+    #[cfg(windows)]
+    Tidal,
 }
 
 impl Player {
@@ -24,11 +30,20 @@ impl Player {
             Player::AppleMusic if cfg!(windows) => "applemusic.exe",
             Player::Spotify => "com.spotify.client",
             Player::AppleMusic => "com.apple.Music",
+            #[cfg(windows)]
+            Player::AmazonMusic => "amazon music.exe",
+            #[cfg(windows)]
+            Player::Deezer => "deezer.exe",
+            #[cfg(windows)]
+            Player::Tidal => "tidal.exe",
         }
     }
 }
 
+#[cfg(not(windows))]
 pub const PLAYERS: &[Player] = &[Player::Spotify, Player::AppleMusic];
+#[cfg(windows)]
+pub const PLAYERS: &[Player] = &[Player::Spotify, Player::AppleMusic, Player::AmazonMusic, Player::Deezer, Player::Tidal];
 
 impl Player {
     pub fn pause_within(self, limit: Duration) -> Told {

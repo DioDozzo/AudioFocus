@@ -349,6 +349,39 @@ fn film_sounds(app: &str, plays: bool, sends: bool, sent: &mut Sent, now: Instan
     sent.get(app).is_some_and(|&last| (now - last).as_secs_f64() < MUTED_AFTER)
 }
 
+#[cfg(any(windows, test))]
+type Sources = Vec<(String, bool)>;
+
+/// The film apps whose player Windows shows, and all the others. One without a player can't say what it does: its
+/// option may be off. Then it's heard from its sound, like any other app.
+#[cfg(any(windows, test))]
+fn films_apart(sources: Sources, is_film: &dyn Fn(&str) -> bool, has_player: &dyn Fn(&str) -> bool) -> (Sources, Sources) {
+    sources.into_iter().partition(|(app, _)| is_film(app) && has_player(app))
+}
+
+/// A film app whose player came or went is heard in another way from now on: what it played before doesn't count as
+/// a video, e.g. the end of a song while Media Player closes. `with_player`: the film apps that had one the last time.
+#[cfg(any(windows, test))]
+fn start_again<'a>(
+    with_player: &mut BTreeSet<String>,
+    films: &Sources,
+    programs: impl Iterator<Item = (u32, &'a str)>,
+    heard: &mut HashMap<u32, Stretch>,
+    now: Instant,
+) {
+    let have_one: BTreeSet<String> = films.iter().map(|(app, _)| app.clone()).collect();
+    let moved = &*with_player ^ &have_one;
+    *with_player = have_one;
+    if moved.is_empty() {
+        return;
+    }
+    for (process, _) in programs.filter(|(_, id)| moved.iter().any(|app| same_app(app, id))) {
+        if let Some(stretch) = heard.get_mut(&process) {
+            *stretch = Stretch::new(now);
+        }
+    }
+}
+
 /// The films on Windows: their app says when one plays, so its sound isn't judged. Muted, it counts as over, like
 /// any other sound.
 #[cfg(any(windows, test))]
@@ -812,6 +845,50 @@ mod tests {
         assert!(!at(63_500, true, false));
         assert!(at(64_000, true, true) && !at(64_100, false, true), "paused");
         assert!(!at(64_200, true, false), "and then one without sound");
+    }
+
+    #[test]
+    fn a_film_app_without_a_player_in_windows_is_heard_like_the_others() {
+        let sources: Vec<_> = ["pot", "media player", "zoom"].map(|app| (app.to_string(), true)).into();
+        let is_film = |app: &str| app != "zoom";
+        let (films, others) = films_apart(sources, &is_film, &|app| app == "media player");
+        assert_eq!(films, [("media player".to_string(), true)]);
+        assert_eq!(others, [("pot".to_string(), true), ("zoom".to_string(), true)], "you switched its player off");
+    }
+
+    /// 20 s of sound from a film app, looked at every 100 ms. `has_player`: whether Windows shows its player then.
+    /// When it starts to count as a video, in seconds.
+    fn videos_without_a_player(has_player: impl Fn(f64) -> bool) -> Vec<f64> {
+        let start = Instant::now();
+        let app = "microsoft.media.player.exe";
+        let programs = [Program { key: 1, id: app.into(), sound: true, microphone: false }];
+        let (mut heard, mut with_player) = (HashMap::from([(1, Stretch::new(start))]), BTreeSet::new());
+        let (mut known, mut before, mut videos) = (Known::default(), BTreeSet::new(), Vec::new());
+        for i in 0..200 {
+            let (t, now) = (f64::from(i) / 10.0, start + Duration::from_millis(100) * i);
+            heard.get_mut(&1).unwrap().hears(now);
+            let (films, sources) = films_apart(vec![(app.into(), true)], &|_| true, &|_| has_player(t));
+            start_again(&mut with_player, &films, programs.iter().map(|program| (program.key, program.id.as_str())), &mut heard, now);
+            let ask = Ask {
+                silence: &|_| Some(0.0),
+                plays: &|_| None,
+                shows: &|process, in_call| !in_call && heard[&process].is_video(now),
+                why_not: &|_| String::new(),
+            };
+            let active = heard_now(&programs, &sources, &mut known, &mut HashSet::new(), &mut Unheard::new(), &ask);
+            videos.extend(changes(&before, &active, &HashSet::new()).contains(&started(app, Activity::Sound)).then_some(t));
+            before = active;
+        }
+        videos
+    }
+
+    #[test]
+    fn on_windows_the_end_of_a_song_is_not_a_video_when_its_player_goes_away() {
+        let none: [f64; 0] = [];
+        assert_eq!(videos_without_a_player(|t| t < 18.0), none, "you close Media Player");
+        assert_eq!(videos_without_a_player(|t| !(10.0..12.0).contains(&t)), none, "its player goes and comes back");
+        // Without a player from the start it's heard like any other app
+        assert_eq!(videos_without_a_player(|_| false), [3.0]);
     }
 
     #[test]
