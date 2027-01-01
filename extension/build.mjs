@@ -71,3 +71,10 @@ const firefox = build("firefox", (manifest) => {
   delete manifest.background.service_worker;
 });
 zip(`audiofocus-firefox-${firefox.version}.zip`, firefox.out, ".");
+// Local Firefox: same current source, but with the development ID used by the local app.
+const firefoxLocal = build("firefox_local", (manifest) => {
+  delete manifest.key;
+  delete manifest.background.service_worker;
+  manifest.browser_specific_settings.gecko.id = "audiofocus@local.dev";
+});
+zip("firefox_local.zip", firefoxLocal.out, ".");

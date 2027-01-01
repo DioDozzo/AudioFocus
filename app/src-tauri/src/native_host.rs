@@ -3,8 +3,9 @@
 use std::path::{Path, PathBuf};
 
 const HOST_NAME: &str = "audiofocus"; // must match connectNative("audiofocus") in background.js
-// must match the id in manifest.json. Not audiofocus@tinaz.space: Firefox Add-ons never takes back an id once deleted
+// Must match the production ID in extension/manifest.json. Firefox Add-ons never takes back an ID once deleted.
 const EXTENSION_ID: &str = "extension@audiofocus.tinaz.space";
+const FIREFOX_EXTENSION_IDS: &[&str] = &[EXTENSION_ID, "audiofocus@local.dev"];
 
 /// Arc/Chrome/Edge: every store gives the extension an id of its own, and the app takes all of them in every browser,
 /// because you can also install it in Edge and Arc from the Chrome Web Store.
@@ -83,7 +84,7 @@ fn register_in(data: &Path, wanted: impl Fn(&Path) -> bool) {
         // The others only if you opened them at least once: don't create their folders for them
         if (firefox || dir.is_dir()) && wanted(&dir) {
             let (key, extensions) =
-                if firefox { ("allowed_extensions", &[EXTENSION_ID][..]) } else { ("allowed_origins", CHROMIUM_EXTENSIONS) };
+                if firefox { ("allowed_extensions", FIREFOX_EXTENSION_IDS) } else { ("allowed_origins", CHROMIUM_EXTENSIONS) };
             report(browser, write_manifest(&dir, key, extensions));
             if browser == "Opera" && wanted(&data.join(OPERA_ALSO)) {
                 report(browser, write_manifest(&data.join(OPERA_ALSO), key, extensions));
@@ -142,7 +143,7 @@ const CHROMIUM_KEY: &str = r"Software\Chromium\NativeMessagingHosts\audiofocus";
 #[cfg(windows)]
 pub fn register() {
     let hosts = crate::settings::settings_path().join("NativeMessagingHosts");
-    let firefox = write_manifest(&hosts.join("Firefox"), "allowed_extensions", &[EXTENSION_ID]);
+    let firefox = write_manifest(&hosts.join("Firefox"), "allowed_extensions", FIREFOX_EXTENSION_IDS);
     let chromium = write_manifest(&hosts.join("Chromium"), "allowed_origins", CHROMIUM_EXTENSIONS);
     for (browser, _, key) in BROWSERS {
         let file = if browser == "Firefox" { &firefox } else { &chromium };
@@ -164,16 +165,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn old_extension_id_is_replaced() {
+    fn extension_ids_are_replaced_with_production_and_local_ids() {
         let dir = std::env::temp_dir().join(format!("audiofocus-native-host-{}", std::process::id()));
         let path = manifest_path(&dir);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, r#"{"name":"audiofocus","allowed_extensions":["old-id@audiofocus"]}"#).unwrap();
 
-        assert_eq!(write_manifest(&dir, "allowed_extensions", &[EXTENSION_ID]), Ok(path.clone()));
+        assert_eq!(write_manifest(&dir, "allowed_extensions", FIREFOX_EXTENSION_IDS), Ok(path.clone()));
 
         let written: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(written["allowed_extensions"], serde_json::json!(["extension@audiofocus.tinaz.space"]));
+        assert_eq!(
+            written["allowed_extensions"],
+            serde_json::json!(["extension@audiofocus.tinaz.space", "audiofocus@local.dev"])
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
