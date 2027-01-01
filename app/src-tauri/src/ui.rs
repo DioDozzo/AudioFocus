@@ -353,8 +353,15 @@ pub fn show_settings(app: &AppHandle) {
     #[cfg(windows)]
     follow_text_size(app);
     let _ = window.show();
+    let _ = window.emit("opened", ()); // its lists follow what happens, also if macOS or Windows refuses the focus
     let _ = window.unminimize();
     let _ = window.set_focus();
+}
+
+/// For a page that loads after the window was shown.
+#[tauri::command]
+pub fn window_open(window: tauri::WebviewWindow) -> bool {
+    window.is_visible().unwrap_or(false)
 }
 
 /// For something you should read. A window that is already open stays where it is, also behind others.

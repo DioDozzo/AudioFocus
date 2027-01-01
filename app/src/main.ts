@@ -49,8 +49,9 @@ const candidates = new Map<string, Candidate>();
 let showInstalled = false; // the installed apps, under the ones that played
 let error = "";
 const mixer = new Map<string, MixerApp>();
-/** The window is only hidden, and goes on hearing "changed". One never opened yet doesn't say that it's hidden. */
-let windowClosed = document.hidden || !document.hasFocus();
+/** The window is only hidden, and goes on hearing "changed". AudioFocus says when it shows it: `document.hidden` is false
+ *  also for a window never opened yet, and one on screen may not have the focus. */
+let windowClosed = true;
 let dragging = false;
 
 /** Build an element: el("div", { class: "row" }, child, "text"). */
@@ -885,9 +886,13 @@ listen("closed", () => {
   showInstalled = false;
   draw();
 });
-window.addEventListener("focus", () => {
-  if (windowClosed) mixer.clear();
+function opened() {
+  if (!windowClosed) return;
+  mixer.clear();
   windowClosed = false;
-  refresh(); // "Open at login" can change in System Settings
-});
+  refresh();
+}
+// It may have been shown before this page was listening
+listen("opened", opened).then(async () => { if (await invoke<boolean>("window_open")) opened(); });
+window.addEventListener("focus", refresh); // "Open at login" can change in System Settings
 refresh();
