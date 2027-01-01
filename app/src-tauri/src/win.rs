@@ -91,6 +91,13 @@ pub fn open(address: &str) -> bool {
     answer.0 as usize > 32 // up to 32 are errors
 }
 
+/// Opens an address with this program, e.g. "msedge.exe". False if it didn't start.
+pub fn open_with(program: &str, address: &str) -> bool {
+    let (program, address) = (HSTRING::from(program), HSTRING::from(address));
+    let answer = unsafe { ShellExecuteW(None, w!("open"), &program, &address, None, SW_SHOWNORMAL) };
+    answer.0 as usize > 32
+}
+
 // --- Installed programs ---
 
 /// Programs tell Windows where they are, by the name of their file: for the whole computer or only for you.
