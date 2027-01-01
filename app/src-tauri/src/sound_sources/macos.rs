@@ -2,6 +2,7 @@
 // microphone (macOS 14.2+).
 use std::ffi::{c_char, c_void, CStr, CString};
 use super::{Ask, Heard, Known, Program, Ringing, Shown, Unheard, answers, can_ring, changes, heard_now, log_unheard};
+use crate::apps::same_app;
 use crate::state::{Activity, Source};
 use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -45,6 +46,14 @@ pub fn programs_using_audio() -> Vec<(String, bool)> {
         .collect()
 }
 
+/// The music apps that sent sound the last time we looked, and their helpers.
+static MUSIC: RwLock<Vec<String>> = RwLock::new(Vec::new());
+
+/// A music app sends sound now, as the ears heard it. After a pause it goes on for 2 s.
+pub fn sends_sound(app: &str) -> bool {
+    MUSIC.read().unwrap().iter().any(|program| same_app(app, program))
+}
+
 /// The screen tells at once: see `windows.rs`.
 pub fn too_soon_to_tell() -> bool {
     false
@@ -60,19 +69,46 @@ pub fn app_pid(app: &str) -> Option<i32> {
 /// The program of macOS that plays the notifications and the ringtones of the apps.
 const SYSTEM_SOUNDS: &str = "systemsoundserverd";
 
+/// What is worth asking about a program, its sound and its microphone: both for a listed app, only the sound for a music
+/// app and for the one of the ringtones. About 30 programs are connected to the audio system, and each question makes
+/// macOS work too: ten times a second, for all of them, it drains the battery.
+fn worth_asking(program: &str, sources: &[(String, bool)]) -> (bool, bool) {
+    let listed = sources.iter().any(|(app, _)| same_app(app, program));
+    (listed || program == SYSTEM_SOUNDS || is_music(program), listed)
+}
+
+fn is_music(program: &str) -> bool {
+    crate::music::PLAYERS.iter().any(|player| same_app(player.bundle_id(), program))
+}
+
+/// The bundle ID of each program connected to the audio system: it keeps the same one while it's there.
+type Names = HashMap<u32, String>;
+
 /// What you can hear now from the listed apps, and which of them have a call you haven't answered: see `heard_now`
 /// and `Ringing`.
-fn active_apps(known: &mut Known, ringing: &mut Ringing, sounding: &mut HashSet<String>, unheard: &mut Unheard) -> (BTreeSet<Source>, BTreeSet<String>) {
+fn active_apps(names: &mut Names, known: &mut Known, ringing: &mut Ringing, sounding: &mut HashSet<String>, unheard: &mut Unheard) -> (BTreeSet<Source>, BTreeSet<String>) {
     let sources = SOURCES.read().unwrap().clone();
     let mute_counts = MUTE_COUNTS.load(Ordering::SeqCst);
-    let programs: Vec<Program> = processes()
-        .into_iter()
-        .filter_map(|process| {
-            let (sound, microphone) = (is_sending_sound(process), is_using_microphone(process));
-            let id = (sound || microphone).then(|| bundle_id(process)).flatten()?;
-            Some(Program { key: process, id, sound, microphone })
+    let connected = processes();
+    names.retain(|process, _| connected.contains(process));
+    for &process in &connected {
+        // Not remembered if macOS doesn't know it yet: asked again at the next look
+        if !names.contains_key(&process)
+            && let Some(id) = bundle_id(process)
+        {
+            names.insert(process, id);
+        }
+    }
+    let programs: Vec<Program> = connected
+        .iter()
+        .filter_map(|&key| {
+            let id = names.get(&key)?;
+            let (ask_sound, ask_microphone) = worth_asking(id, &sources);
+            let (sound, microphone) = (ask_sound && is_sending_sound(key), ask_microphone && is_using_microphone(key));
+            (sound || microphone).then(|| Program { key, id: id.clone(), sound, microphone })
         })
         .collect();
+    *MUSIC.write().unwrap() = programs.iter().filter(|program| program.sound && is_music(&program.id)).map(|program| program.id.clone()).collect();
     let screen_awake = OnceCell::new(); // asked only if a program needs it
     let ask = Ask {
         silence: &|app| if mute_counts { crate::volume::silence(app) } else { None },
@@ -115,14 +151,14 @@ const EVERY: Duration = Duration::from_millis(100);
 pub fn start(tx: Sender<Heard>) {
     std::thread::spawn(move || {
         let (mut before, mut rang) = (BTreeSet::new(), BTreeSet::new());
-        let mut known = Known::default();
+        let (mut names, mut known) = (Names::new(), Known::default());
         let mut ringing = Ringing::default();
         let mut sounding = HashSet::new();
         let mut unheard = Unheard::new();
         let mut unheard_before: HashMap<String, &'static str> = HashMap::new();
         let mut listening: HashMap<String, Instant> = HashMap::new(); // app → last sound
         loop {
-            let (active, rings) = active_apps(&mut known, &mut ringing, &mut sounding, &mut unheard);
+            let (active, rings) = active_apps(&mut names, &mut known, &mut ringing, &mut sounding, &mut unheard);
             log_unheard(&unheard, &mut unheard_before);
             let now = Instant::now();
             // Before the audio permission worked, the first tap would ask for it: only lowering a volume may
@@ -315,6 +351,18 @@ mod tests {
     fn the_log_has_no_folders() {
         assert_eq!(no_screen(Some("/Users/anna/Applications/Prime Video.app"), 2), "it keeps no screen on (Prime Video). Apps that keep it on: 2");
         assert_eq!(no_screen(None, 0), "it keeps no screen on (not an app). Apps that keep it on: 0");
+    }
+
+    #[test]
+    fn only_the_programs_that_can_change_something_are_asked() {
+        let sources = [("com.hnc.Discord".to_string(), true)];
+        assert_eq!(worth_asking("com.hnc.Discord.helper.Renderer", &sources), (true, true));
+        for program in ["com.spotify.client", "com.apple.Music", SYSTEM_SOUNDS] {
+            assert_eq!(worth_asking(program, &sources), (true, false), "{program}");
+        }
+        for program in ["com.apple.CoreSpeech", "org.mozilla.firefox", "com.spotify.clientele", "net.whatsapp.WhatsApp"] {
+            assert_eq!(worth_asking(program, &sources), (false, false), "{program}");
+        }
     }
 
     #[test]

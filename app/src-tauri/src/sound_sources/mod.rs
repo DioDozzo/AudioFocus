@@ -5,7 +5,7 @@
 mod platform;
 
 #[cfg(target_os = "macos")]
-pub use platform::{keeps_screen_on, programs_connected};
+pub use platform::{keeps_screen_on, programs_connected, sends_sound};
 pub use platform::{app_pid, configure, programs_using_audio, too_soon_to_tell};
 
 use crate::apps::same_app;
