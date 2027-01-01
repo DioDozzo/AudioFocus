@@ -153,7 +153,7 @@ impl Film {
         platform::is_running(self)
     }
 
-    /// If Apple closes the way, the log says so (you can attach it to an email with "Feedback"). A
+    /// If Apple closes the way, the log says so ("Feedback" sends it). A
     /// notification tells you too, once for each version of macOS.
     #[cfg(target_os = "macos")]
     fn check_later(&'static self) {

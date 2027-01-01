@@ -53,7 +53,7 @@ pub fn of_package(program: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// The players that aren't ours, by the name Windows gives them: each goes in the log once. If one of our apps
-/// changes that name, an email with "Feedback" tells it.
+/// changes that name, the log that comes with a feedback tells it.
 #[derive(Default)]
 pub struct Unknown(BTreeSet<String>);
 

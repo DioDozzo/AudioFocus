@@ -471,10 +471,6 @@ pub struct View {
     system_mixer: bool,
     /// macOS may show its purple dot in the menu bar now: explain it under the volumes
     purple_dot: bool,
-    /// For the Feedback panel
-    system: &'static str,
-    log: &'static str,
-    address: &'static str,
 }
 
 /// Only after the audio permission worked, and not while macOS seems to refuse it: there is no dot to explain. Elsewhere the volume of
@@ -548,9 +544,6 @@ pub fn get_view(hub: State<Hub>) -> View {
         system_mixer: cfg!(windows),
         purple_dot: purple_dot(),
         refused: refused_apps(),
-        system: crate::log_file::system(),
-        log: crate::feedback::LOG,
-        address: crate::feedback::ADDRESS,
     }
 }
 

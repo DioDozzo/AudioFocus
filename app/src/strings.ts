@@ -128,35 +128,27 @@ export const en = {
   openSource: "Open source · GPL-3.0",
   openSourceTitle: "Opens the code of AudioFocus in your browser",
   feedback: "Feedback",
-  feedbackAbout: "Something doesn't work, or you have an idea? Write an email: the version of AudioFocus and of your computer are already in it.",
-  writeEmail: "Write an email",
-  logAbout: "The log lists the apps that played sound and what AudioFocus did, with the time. Attach it to the email if something went wrong.",
+  feedbackAbout: "Something doesn't work, or you have an idea? Write it here.",
+  feedbackMessage: "Your message",
+  feedbackExample: "For example: at 3 pm I joined a call on Discord, and the music kept playing.",
+  feedbackEmail: "Your email, if you want an answer",
+  feedbackEmailExample: "name@example.com",
+  logAbout: "Your message arrives with the version of AudioFocus and of your computer, and with the log: the apps that played sound and what AudioFocus did, with the time.",
   showLog: "Show log",
-  noEmailProgram: "No email program?",
-  copyAddress: "Copy address",
-  copied: "Copied",
+  privacy: "Privacy",
+  privacyTitle: "Opens the privacy page in your browser",
   close: "Close",
-  emailFailed: "No email program opened. Copy the address, and write from the email you use.",
-  emailSubject: (version: string) => `Problem with AudioFocus ${version}`,
-  emailBody: (version: string, system: string, log: string) => `What were you doing?
-
-
-What happened?
-
-
-What did you expect to happen?
-
-
-What time was it? (it helps to find the moment in the log)
-
-
-Please attach the log: in the AudioFocus settings, open Feedback, press "Show log" and drag the file log.txt into this email. It lists the apps that played sound and what AudioFocus did, with the time.
-
----
-AudioFocus ${version}
-${system}
-Log: ${log}
-`,
+  send: "Send",
+  sending: "Sending…",
+  feedbackSent: "Thank you! Your feedback has arrived.",
+  feedbackFailed: {
+    email: "Check your email address: something is missing.",
+    offline: "Your feedback didn't go out. Check your internet connection and press Send again.",
+    timeout: "No answer in time. Your feedback may have arrived anyway.",
+    limit: "You can send 5 messages a day. Try again tomorrow.",
+    limitAll: "No more feedback can be sent today. Try again tomorrow.",
+    failed: "Your feedback didn't arrive. Press Send again in a few minutes.",
+  },
 };
 
 export type Strings = typeof en;
