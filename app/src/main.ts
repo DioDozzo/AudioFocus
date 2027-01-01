@@ -774,7 +774,7 @@ function newFeedback() {
       await invoke("send_feedback", { message: message.value, email: email.value });
     } catch (why) {
       waiting(false);
-      failed.textContent = t.feedbackFailed[why as "offline" | "limit" | "failed"] ?? t.feedbackFailed.failed;
+      failed.textContent = t.feedbackFailed[why as keyof typeof t.feedbackFailed] ?? t.feedbackFailed.failed;
       send.focus();
       return;
     }

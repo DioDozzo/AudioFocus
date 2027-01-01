@@ -144,7 +144,9 @@ export const en = {
   feedbackFailed: {
     email: "Check your email address: something is missing.",
     offline: "Your feedback didn't go out. Check your internet connection and press Send again.",
+    timeout: "No answer in time. Your feedback may have arrived anyway.",
     limit: "You can send 5 messages a day. Try again tomorrow.",
+    limitAll: "No more feedback can be sent today. Try again tomorrow.",
     failed: "Your feedback didn't arrive. Press Send again in a few minutes.",
   },
 };
