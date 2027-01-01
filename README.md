@@ -52,7 +52,8 @@ they ask you once.
 3. Follow the installation to the end.
 4. That's it. The icon is at the bottom right, next to the clock.
 
-**For videos in your browser**, add the AudioFocus extension to Firefox, Chrome, Edge or Arc. For Edge:
+**For videos in your browser**, add the AudioFocus extension to Firefox, Chrome, Edge or Arc:
+[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/audiofocus/) ·
 [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/audiofocus/ehdolakgddfegbkplblemahkmgdfapkh).
 
 ### Check that your copy for Mac is the original
