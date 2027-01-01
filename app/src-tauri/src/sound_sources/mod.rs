@@ -349,6 +349,16 @@ fn film_sounds(app: &str, plays: bool, sends: bool, sent: &mut Sent, now: Instan
     sent.get(app).is_some_and(|&last| (now - last).as_secs_f64() < MUTED_AFTER)
 }
 
+#[cfg(any(windows, test))]
+type Sources = Vec<(String, bool)>;
+
+/// The film apps whose player Windows shows, and all the others. One without a player can't say what it does: its
+/// option may be off. Then it's heard from its sound, like any other app.
+#[cfg(any(windows, test))]
+fn films_apart(sources: Sources, is_film: &dyn Fn(&str) -> bool, has_player: &dyn Fn(&str) -> bool) -> (Sources, Sources) {
+    sources.into_iter().partition(|(app, _)| is_film(app) && has_player(app))
+}
+
 /// The films on Windows: their app says when one plays, so its sound isn't judged. Muted, it counts as over, like
 /// any other sound.
 #[cfg(any(windows, test))]
@@ -812,6 +822,15 @@ mod tests {
         assert!(!at(63_500, true, false));
         assert!(at(64_000, true, true) && !at(64_100, false, true), "paused");
         assert!(!at(64_200, true, false), "and then one without sound");
+    }
+
+    #[test]
+    fn a_film_app_without_a_player_in_windows_is_heard_like_the_others() {
+        let sources: Vec<_> = ["pot", "media player", "zoom"].map(|app| (app.to_string(), true)).into();
+        let is_film = |app: &str| app != "zoom";
+        let (films, others) = films_apart(sources, &is_film, &|app| app == "media player");
+        assert_eq!(films, [("media player".to_string(), true)]);
+        assert_eq!(others, [("pot".to_string(), true), ("zoom".to_string(), true)], "you switched its player off");
     }
 
     #[test]

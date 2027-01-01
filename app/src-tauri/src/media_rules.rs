@@ -48,11 +48,20 @@ pub const APPS: &[(&str, &str)] = &[
     // Media Player and Movies & TV: Windows still calls them by their old names
     ("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", "microsoft.media.player.exe"),
     ("Microsoft.ZuneVideo_8wekyb3d8bbwe!Microsoft.ZuneVideo", "video.ui.exe"),
+    ("PotPlayerMini64.exe", "potplayermini64.exe"),
 ];
 
 /// The ID of the app this player belongs to. None: not one of ours.
 pub fn app_of(player: &str) -> Option<&'static str> {
     APPS.iter().find(|(name, _)| name.eq_ignore_ascii_case(player)).map(|&(_, id)| id)
+}
+
+/// Video players that tell Windows "music" whatever they play (measured in guide 42).
+const ALWAYS_VIDEO: &[&str] = &["potplayermini64.exe"];
+
+/// What an app plays. `video`: its player says it's a video.
+pub fn kind(app: &str, video: bool) -> Kind {
+    if video || ALWAYS_VIDEO.contains(&app) { Kind::Video } else { Kind::Other }
 }
 
 /// The app a program of the Store belongs to, by the name Windows gives the program: the name of the app itself, and
@@ -195,6 +204,15 @@ mod tests {
         }
         assert_eq!(of_package("5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App"), None);
         assert_eq!(of_package("AppleMusic.exe"), None);
+    }
+
+    #[test]
+    fn a_video_player_that_always_says_music_plays_videos() {
+        let pot = app_of("PotPlayerMini64.exe").unwrap();
+        assert_eq!((kind(pot, false), kind(pot, true)), (Kind::Video, Kind::Video));
+        // The others mean it: a song in Media Player isn't a film
+        let media_player = "microsoft.media.player.exe";
+        assert_eq!((kind(media_player, false), kind(media_player, true)), (Kind::Other, Kind::Video));
     }
 
     #[test]

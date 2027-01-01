@@ -116,7 +116,9 @@ fn our_players(manager: &Manager, unknown: &mut Unknown) -> Result<Vec<(&'static
 }
 
 fn look(changed: &impl Fn(Change)) {
-    let seen: Vec<Seen> = PLAYERS.lock().unwrap().iter().map(|(app, player)| seen(app, player)).collect();
+    // Not kept locked while the apps answer: the ears ask ten times a second which players are open
+    let players = PLAYERS.lock().unwrap().clone();
+    let seen: Vec<Seen> = players.iter().map(|(app, player)| seen(app, player)).collect();
     let new = {
         let mut now = NOW.lock().unwrap();
         let next = playing(&now, &seen);
@@ -140,7 +142,7 @@ fn seen(app: &'static str, player: &Player) -> Seen {
     let opening = status == Status::Playing && OPENED.lock().unwrap().is_opening(app, Instant::now());
     let status = media_rules::believed(status, opening, opening && crate::sound_sources::app_pid(app).is_some());
     let kind = info.and_then(|info| info.PlaybackType()?.Value());
-    Seen { app, status, kind: if kind == Ok(MediaPlaybackType::Video) { Kind::Video } else { Kind::Other } }
+    Seen { app, status, kind: media_rules::kind(app, kind == Ok(MediaPlaybackType::Video)) }
 }
 
 /// What this app plays, as of the last look: Windows tells every change at once.

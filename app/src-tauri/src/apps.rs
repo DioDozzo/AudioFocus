@@ -75,6 +75,7 @@ const BUILT_IN_WINDOWS: &[(&str, &str, Role)] = &[
     ("microsoft.media.player.exe", "Media Player", Role::Call),
     ("wmplayer.exe", "Windows Media Player", Role::Call), // the old one, still in Windows 11
     ("video.ui.exe", "Movies & TV", Role::Call),
+    ("potplayermini64.exe", "PotPlayer", Role::Call),
 ];
 
 /// A game: added to the list, all its sounds count, whatever it plays at that moment (a film, a voice
@@ -556,6 +557,27 @@ mod tests {
             assert!(crate::media_rules::APPS.iter().any(|(_, app)| app == id), "AudioFocus doesn't know how Windows calls the player of {name}");
             #[cfg(windows)]
             assert!(crate::music::PLAYERS.iter().any(|player| player.bundle_id() == *id), "nothing pauses {name}");
+        }
+    }
+
+    #[test]
+    fn the_video_apps_of_windows_are_in_the_list() {
+        for (id, name) in [
+            ("microsoft.media.player.exe", "Media Player"),
+            ("video.ui.exe", "Movies & TV"),
+            ("potplayermini64.exe", "PotPlayer"),
+        ] {
+            assert!(BUILT_IN_WINDOWS.contains(&(id, name, Role::Call)), "{name}");
+            assert!(crate::media_rules::APPS.iter().any(|(_, app)| *app == id), "{name}");
+            #[cfg(windows)]
+            assert!(crate::films::find(id).is_some(), "nothing pauses {name}");
+        }
+        for silent in ["vlc.exe", "mpc-hc64.exe", "mpc-hc.exe"] {
+            assert!(!BUILT_IN_WINDOWS.iter().any(|(id, _, _)| *id == silent), "{silent} can't be paused");
+        }
+        #[cfg(windows)]
+        for film in crate::films::FILMS {
+            assert!(built_in(film.id).is_some_and(|(name, _)| name == film.name), "{}", film.name);
         }
     }
 
