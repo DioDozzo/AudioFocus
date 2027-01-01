@@ -195,7 +195,10 @@ mod tests {
             let written = std::fs::read_to_string(manifest_path(&data.join(dir))).unwrap();
             let written: serde_json::Value = serde_json::from_str(&written).unwrap();
             if browser == "Firefox" {
-                assert_eq!(written["allowed_extensions"], serde_json::json!(["extension@audiofocus.tinaz.space"]));
+                assert_eq!(
+                    written["allowed_extensions"],
+                    serde_json::json!(["extension@audiofocus.tinaz.space", "audiofocus@local.dev"])
+                );
                 assert!(written.get("allowed_origins").is_none());
             } else {
                 assert_eq!(written["allowed_origins"], serde_json::json!([
